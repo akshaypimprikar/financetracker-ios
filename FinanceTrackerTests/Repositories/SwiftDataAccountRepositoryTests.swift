@@ -67,11 +67,8 @@ struct SwiftDataAccountRepositoryTests {
         #expect(try repo.fetchAll().isEmpty)
     }
 
-    /// Reading a deleted `toAccount` trapped inside SwiftData (in the `Account.name` getter), so
-    /// the transfer has to come back with the link cleared, from a context that never saw the delete.
-    @Test func deletingTransferDestinationClearsTheLink() throws {
-        let container = try makeContainer()
-        let ctx = ModelContext(container)
+    /// Saves a 400 transfer from "Checking" (opening balance 1000) to "Savings".
+    private func insertTransfer(into ctx: ModelContext) throws -> (source: Account, destination: Account) {
         let source = Account(name: "Checking", type: .checking, openingBalance: 1000)
         let destination = Account(name: "Savings", type: .savings)
         ctx.insert(source)
@@ -79,6 +76,15 @@ struct SwiftDataAccountRepositoryTests {
         ctx.insert(Transaction(date: .now, amount: 400, payee: "Move", type: .transfer,
                                account: source, toAccount: destination))
         try ctx.save()
+        return (source, destination)
+    }
+
+    /// Reading a deleted `toAccount` trapped inside SwiftData (in the `Account.name` getter), so
+    /// the transfer has to come back with the link cleared, from a context that never saw the delete.
+    @Test func deletingTransferDestinationClearsTheLink() throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        let (_, destination) = try insertTransfer(into: ctx)
 
         try SwiftDataAccountRepository(context: ctx).delete(destination)
 
@@ -93,13 +99,7 @@ struct SwiftDataAccountRepositoryTests {
     @Test func deletingTransferSourceDeletesTheTransferAndKeepsTheDestination() throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)
-        let source = Account(name: "Checking", type: .checking)
-        let destination = Account(name: "Savings", type: .savings)
-        ctx.insert(source)
-        ctx.insert(destination)
-        ctx.insert(Transaction(date: .now, amount: 400, payee: "Move", type: .transfer,
-                               account: source, toAccount: destination))
-        try ctx.save()
+        let (source, _) = try insertTransfer(into: ctx)
 
         try SwiftDataAccountRepository(context: ctx).delete(source)
 

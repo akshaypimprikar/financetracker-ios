@@ -17,7 +17,7 @@ final class UITestAccountFlowTests: UITestBase {
     }
 
     /// The decimal pad has no minus key, so an amount owed is typed as a positive number.
-    func testCreditCardAmountOwedShowsAsNegativeBalance() {
+    func testCreditCardAmountOwedLowersNetWorth() {
         app.tabBars.firstMatch.buttons["Accounts"].tap()
         XCTAssertTrue(app.navigationBars["Accounts"].waitForExistence(timeout: timeout))
         app.buttons["add-account-button"].tap()
@@ -38,7 +38,7 @@ final class UITestAccountFlowTests: UITestBase {
         tapWhenEnabled(app.buttons["add-account-confirm"])
 
         XCTAssertTrue(app.staticTexts["Test Card"].waitForExistence(timeout: timeout))
-        XCTAssertTrue(app.staticTexts["-$500.00"].firstMatch.waitForExistence(timeout: timeout))
+        XCTAssertEqual(app.staticTexts["accounts-net-worth"].label, "-$500.00")
     }
 
     func testEmptyStateShowsWhenNoAccountsExist() {

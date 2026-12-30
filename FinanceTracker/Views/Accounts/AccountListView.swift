@@ -28,6 +28,7 @@ struct AccountListView: View {
                         Text(netWorth, format: .currency(code: viewModel.currency))
                             .bold()
                             .foregroundStyle(netWorth >= 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.Colors.destructive))
+                            .accessibilityIdentifier("accounts-net-worth")
                     }
                 }
 

@@ -5,9 +5,9 @@ nonisolated enum AmountInput {
     /// The whole text or nil, never a valid prefix: `Decimal(string:)` turned "12,50" into 12.
     /// Grouping separators are rejected, because "1,234" and "1.234" mean different amounts in different locales.
     static func decimal(from text: String, locale: Locale = .current) -> Decimal? {
-        var number = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isNegative = number.hasPrefix("-")
-        if isNegative { number.removeFirst() }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isNegative = trimmed.hasPrefix("-")
+        let number = isNegative ? String(trimmed.dropFirst()) : trimmed
 
         let parts = number.components(separatedBy: locale.decimalSeparator ?? ".")
         guard parts.count <= 2, parts.contains(where: { !$0.isEmpty }) else { return nil }
