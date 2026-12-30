@@ -1063,3 +1063,9 @@
 **Rule violated:** every per-word check in the hook must be linear in the segment (precompute suffix state); repeats the PR#140 timeout entries
 **File:** .claude/hooks/guard_protected_paths.py (loops_runs_name)
 **Caught by:** this review (scoped Round confirm on c0f464a)
+
+## 2026-12-30 — PR#236 — `wholeNumberValue` accepted non-digit numerals in a typed amount
+**What was wrong:** `AmountInput.decimal(from:)` mapped each character with `wholeNumberValue`, which also returns a value for superscripts and circled numbers, so `5²` parsed as 52 and `1①` as 11 instead of being rejected
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Services/AmountInput.swift:15
+**Caught by:** this review (Round 1)

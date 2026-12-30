@@ -12,7 +12,11 @@ nonisolated enum AmountInput {
         let parts = number.components(separatedBy: locale.decimalSeparator ?? ".")
         guard parts.count <= 2, parts.contains(where: { !$0.isEmpty }) else { return nil }
         // The decimal pad types the locale's own digits (e.g. Arabic-Indic), so map each to 0-9.
-        let digits = parts.map { $0.compactMap(\.wholeNumberValue).filter { $0 < 10 }.map(String.init).joined() }
+        // `wholeNumberValue` alone also accepts "²" and "①", which aren't decimal digits.
+        let digits = parts.map { part in
+            part.filter { $0.unicodeScalars.first?.properties.numericType == .decimal }
+                .compactMap(\.wholeNumberValue).map(String.init).joined()
+        }
         guard zip(parts, digits).allSatisfy({ $0.count == $1.count }) else { return nil }
 
         let normalized = (digits[0].isEmpty ? "0" : digits[0]) + (digits.count == 2 ? "." + digits[1] : "")
