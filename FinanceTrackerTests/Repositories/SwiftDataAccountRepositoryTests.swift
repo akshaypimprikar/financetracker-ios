@@ -107,4 +107,42 @@ struct SwiftDataAccountRepositoryTests {
         #expect(try SwiftDataTransactionRepository(context: fresh).fetchAll().isEmpty)
         #expect(try SwiftDataAccountRepository(context: fresh).fetchAll().map(\.name) == ["Savings"])
     }
+
+    /// Builds before `delete` cleared the link left it dangling in the store, so this deletes the
+    /// destination the old way, then reopens the file as the next launch would.
+    @Test func linksLeftByEarlierDeletesAreClearedAndTheRestKept() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SwiftDataAccountRepositoryTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let schema = Schema(versionedSchema: SchemaV1.self)
+        let config = ModelConfiguration(schema: schema, url: dir.appendingPathComponent("store.sqlite"))
+
+        do {
+            let ctx = ModelContext(try ModelContainer(for: schema, configurations: [config]))
+            let (source, destination) = try insertTransfer(into: ctx)
+            let other = Account(name: "Other", type: .savings)
+            ctx.insert(other)
+            ctx.insert(Transaction(date: .now, amount: 100, payee: "Kept", type: .transfer,
+                                   account: source, toAccount: other))
+            try ctx.save()
+            ctx.delete(destination)
+            try ctx.save()
+        }
+
+        let ctx = ModelContext(try ModelContainer(for: schema, configurations: [config]))
+        let accountRepo = SwiftDataAccountRepository(context: ctx)
+        try accountRepo.clearLinksToDeletedAccounts()
+
+        let transactionRepo = SwiftDataTransactionRepository(context: ctx)
+        let transfers = try transactionRepo.fetchAll()
+        #expect(transfers.count == 2)
+        try #require(transfers.first { $0.payee == "Move" }?.toAccount == nil)
+        #expect(transfers.first { $0.payee == "Kept" }?.toAccount?.name == "Other")
+
+        let dashboard = DashboardViewModel(accountRepo: accountRepo, transactionRepo: transactionRepo,
+                                           budgetRepo: SwiftDataBudgetRepository(context: ctx))
+        try dashboard.load()
+        #expect(dashboard.netWorth == 600)
+    }
 }
