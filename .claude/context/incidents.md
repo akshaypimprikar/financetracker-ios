@@ -15,7 +15,7 @@
 ## 2026-12-30 — Crash reading a transfer whose destination account was deleted
 **Symptom:** `EXC_BREAKPOINT` in the `Account.name` getter (SwiftData `_assertionFailure`) when reading `transaction.toAccount` after that account was deleted.
 **Root cause:** `Transaction.toAccount` has no inverse relationship, so SwiftData doesn't nullify it on delete and the link dangles.
-**Fix:** `SwiftDataAccountRepository.delete` clears `toAccount` on matching transactions first. No inverse was added, because that changes `SchemaV1` for existing stores.
+**Fix:** `SwiftDataAccountRepository.delete` clears `toAccount` on matching transactions first. No inverse was added, because that changes `SchemaV1` for existing stores. `clearLinksToDeletedAccounts()` runs at launch for stores that already hold a dangling link: every property read on it traps, `id` included, and only `persistentModelID` is safe.
 **Search terms:** toAccount, dangling relationship, deleted account, transfer, inverse, nullify, _assertionFailure, EXC_BREAKPOINT
 
 ## 2026-12-30 — Dashboard net worth ignored incoming transfers

@@ -48,4 +48,16 @@ struct SwiftDataAccountRepository: AccountRepositoryProtocol {
         context.delete(account)
         try context.save()
     }
+
+    /// Repairs stores written before `delete` cleared the link. Any property read on a deleted
+    /// `toAccount` traps, `id` included; only `persistentModelID` is safe.
+    func clearLinksToDeletedAccounts() throws {
+        let existing = Set(try context.fetch(FetchDescriptor<Account>()).map(\.persistentModelID))
+        for transaction in try context.fetch(FetchDescriptor<Transaction>()) {
+            if let link = transaction.toAccount, !existing.contains(link.persistentModelID) {
+                transaction.toAccount = nil
+            }
+        }
+        if context.hasChanges { try context.save() }
+    }
 }

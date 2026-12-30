@@ -30,6 +30,8 @@ struct FinanceTrackerApp: App {
                     migrationPlan: FinanceTrackerMigrationPlan.self,
                     configurations: [config]
                 )
+                // Not fatal: only a store with a link to a deleted account needs the repair.
+                try? SwiftDataAccountRepository(context: container.mainContext).clearLinksToDeletedAccounts()
             }
             if isSeedingScreenshots {
                 DemoDataSeeder.seed(into: container.mainContext)

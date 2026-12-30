@@ -7,7 +7,7 @@ All notable changes to FinanceTracker are documented here.
 ## [Unreleased]
 
 ### Fixed
-- **Deleting an account that had received a transfer could crash the app.** The transfer kept a link to the deleted account, and opening the transfer read it. The link is now cleared and the transfer stays in the source account.
+- **Deleting an account that had received a transfer could crash the app.** The transfer kept a link to the deleted account, and opening the transfer read it. The link is now cleared and the transfer stays in the source account. Links left by earlier deletes are cleared when the app opens.
 - **Dashboard net worth ignored incoming transfers.** Moving $400 between two accounts lowered it by $400. It now matches the Accounts tab.
 - **Credit card debt could not be entered as an opening balance.** The keypad has no minus key, so 500 owed counted as 500 owned. For a credit card the field is now "Amount Owed", and the amount is stored as a negative balance.
 - **Typed amounts lost everything after a decimal comma.** `12,50` was saved as 12 in transactions, budgets and opening balances. Amounts now use the device's decimal separator, and text that isn't a complete amount keeps Add disabled.
