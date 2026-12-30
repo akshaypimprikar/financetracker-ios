@@ -981,4 +981,53 @@ struct ImportViewModelTests {
         // importGeneration mechanism guards against for startImport() elsewhere.
         #expect(vm.suggestions.isEmpty)
     }
+
+    // MARK: Spending or income
+
+    private func makeSignViewModel(suggester: any CategorySuggesting = FakeCategorySuggesting()) throws -> ImportViewModel {
+        let ctx = ModelContext(try makeContainer())
+        return ImportViewModel(
+            accountRepo: SwiftDataAccountRepository(context: ctx),
+            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
+            importWriter: FakeTransactionImportWriting(),
+            categoryRepo: SwiftDataCategoryRepository(context: ctx),
+            categorySuggester: suggester
+        )
+    }
+
+    /// The preview shows 5 rows, but the guess has to see past an opening run of deposits.
+    @Test func spendingSignGuessReadsMoreThanThePreviewRows() throws {
+        let vm = try makeSignViewModel()
+        let deposits = (1...6).map { "2026-05-0\($0),100.00,Deposit" }
+        let purchases = (10...19).map { "2026-05-\($0),-5.00,Cafe" }
+
+        vm.loadCSV((["date,amount,payee"] + deposits + purchases).joined(separator: "\n"))
+
+        #expect(vm.csvSampleRows.count == 5)
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
+    }
+
+    @Test func spendingSignGuessFollowsTheLoadedFile() throws {
+        let vm = try makeSignViewModel()
+        vm.loadCSV("2026-05-01,-5.00,Cafe")
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
+
+        vm.loadCSV("2026-05-01,5.00,Cafe")
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .positive)
+    }
+
+    /// Suggestions and the category chips are for spending, so income rows stay out of both.
+    @Test func incomeRowsAreNotSuggestedOrGivenASpendingCategory() async throws {
+        let suggester = FakeCategorySuggesting()
+        let vm = try makeSignViewModel(suggester: suggester)
+        vm.loadCSV("date,amount,payee\n2026-05-01,2500.00,Payroll\n2026-05-02,-40.00,Store\n2026-05-03,15.00,Store")
+        try await vm.applyMapping(ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true, spendingSign: .negative))
+
+        await vm.loadSuggestions()
+        #expect(suggester.suggestCallCount == 1)   // "Store", not "Payroll"
+
+        let categoryID = UUID()
+        vm.setCategory(categoryID: categoryID, forPayee: "Store")
+        #expect(vm.pendingTransactions.map(\.categoryID) == [nil, categoryID, nil])
+    }
 }

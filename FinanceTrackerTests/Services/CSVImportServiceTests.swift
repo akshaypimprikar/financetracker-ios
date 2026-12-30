@@ -424,4 +424,61 @@ struct CSVImportServiceTests {
         let rows = CSVImportService.rows(from: "a,b,c\n\n1,\"x; y\",3\n")
         #expect(rows == [["a", "b", "c"], ["1", "x; y", "3"]])
     }
+
+    // MARK: Spending or income
+
+    private func types(_ csv: String, spendingSign: SpendingSign) throws -> [TransactionType] {
+        let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true, spendingSign: spendingSign)
+        return try CSVImportService().parse(csv: csv, mapping: mapping).map(\.type)
+    }
+
+    @Test func signDecidesTheTypeForBothConventions() throws {
+        let csv = "date,amount,payee\n2026-05-01,2500.00,Payroll\n2026-05-02,-40.00,Grocer\n2026-05-03,5.00-,Cafe"
+
+        #expect(try types(csv, spendingSign: .negative) == [.credit, .debit, .debit])
+        #expect(try types(csv, spendingSign: .positive) == [.debit, .credit, .credit])
+    }
+
+    @Test(arguments: SpendingSign.allCases)
+    func creditOrDebitSuffixOverridesTheSign(spendingSign: SpendingSign) throws {
+        let csv = "date,amount,payee\n2026-05-01,12.50 CR,A\n2026-05-02,12.50 DR,B\n2026-05-03,-4.25 cr,C\n2026-05-04,-4.25dr,D"
+
+        #expect(try types(csv, spendingSign: spendingSign) == [.credit, .debit, .credit, .debit])
+    }
+
+    /// invariants.md #2: the convention picked must not change the hash, or a re-import would duplicate rows.
+    @Test func spendingSignDoesNotChangeAmountsOrHashes() throws {
+        let csv = "date,amount,payee\n2026-05-01,2500.00,Payroll\n2026-05-02,-40.00,Grocer"
+        let results = try SpendingSign.allCases.map {
+            try CSVImportService().parse(
+                csv: csv,
+                mapping: ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true, spendingSign: $0)
+            )
+        }
+
+        #expect(results[0].map(\.importHash) == results[1].map(\.importHash))
+        #expect(results[0].map(\.amount) == [2500, 40])
+        #expect(results[1].map(\.amount) == [2500, 40])
+    }
+
+    @Test(arguments: [
+        (["amount", "2500.00", "-40.00", "-12.00"], SpendingSign.negative),   // bank account
+        (["amount", "40.00", "12.00", "-300.00"], .positive),                 // card: charges, then a payment
+        (["40.00", "12.00"], .positive),                                      // no signs at all
+        (["-40.00", "-12.00"], .negative),
+        (["40.00", "-40.00"], .negative),                                     // tie: the more common convention
+        (["40.00 CR", "12.00 CR", "-5.00"], .negative),                       // suffixed rows don't need the sign
+        (["0.00", "0.00", "-5.00"], .negative),                               // zero has no direction
+        (["amount"], .negative),
+        ([], .negative),
+    ])
+    func guessesTheSignMostRowsUseAsSpending(amounts: [String], expected: SpendingSign) {
+        let rows = amounts.map { ["2026-05-01", $0, "Payee"] }
+
+        #expect(CSVImportService.guessSpendingSign(rows: rows, amountIndex: 1) == expected)
+    }
+
+    @Test func guessIgnoresRowsWithoutTheAmountColumn() {
+        #expect(CSVImportService.guessSpendingSign(rows: [["Statement"], ["2026-05-01", "9.00", "Cafe"]], amountIndex: 1) == .positive)
+    }
 }
