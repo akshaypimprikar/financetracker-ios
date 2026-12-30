@@ -10,7 +10,7 @@ struct AddBudgetSheet: View {
     @State private var isPresentingAddCategory = false
 
     private var canAdd: Bool {
-        selectedCategoryID != nil && Decimal(string: limitText) != nil
+        selectedCategoryID != nil && AmountInput.decimal(from: limitText) != nil
     }
 
     private var hasUnbudgetedCategories: Bool { !viewModel.unbudgetedCategories.isEmpty }
@@ -46,7 +46,7 @@ struct AddBudgetSheet: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Add") {
                             guard let cat = viewModel.unbudgetedCategories.first(where: { $0.id == selectedCategoryID }),
-                                  let limit = Decimal(string: limitText) else { return }
+                                  let limit = AmountInput.decimal(from: limitText) else { return }
                             try? viewModel.add(category: cat, monthlyLimit: limit)
                             dismiss()
                         }

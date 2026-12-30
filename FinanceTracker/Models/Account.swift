@@ -10,6 +10,12 @@ enum AccountType: String, Codable, CaseIterable {
 
     var isLiability: Bool { self == .creditCard }
 
+    /// The balance to store for an opening amount the user typed. For a liability they type what
+    /// they owe, which is a negative balance.
+    func openingBalance(entered: Decimal) -> Decimal {
+        isLiability ? -entered : entered
+    }
+
     var displayName: String {
         switch self {
         case .checking:   return "Checking"

@@ -47,7 +47,9 @@ final class DashboardViewModel {
         currency = activeAccounts.first?.currency ?? "USD"
 
         let pairs = activeAccounts.map { account in
-            (account, allTransactions.filter { $0.account.id == account.id })
+            (account, allTransactions.filter {
+                $0.account.id == account.id || $0.toAccount?.id == account.id
+            })
         }
         netWorth = netWorthService.netWorth(accounts: pairs, balanceService: balanceService)
 

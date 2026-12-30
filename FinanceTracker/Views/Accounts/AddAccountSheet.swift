@@ -11,8 +11,13 @@ struct AddAccountSheet: View {
     @State private var colorHex = "#4A90D9"
     @State private var icon = "banknote"
 
+    /// Nil when the text isn't an amount; an empty field means zero.
+    private var enteredBalance: Decimal? {
+        openingBalanceText.isEmpty ? 0 : AmountInput.decimal(from: openingBalanceText)
+    }
+
     private var canAdd: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && enteredBalance != nil
     }
 
     var body: some View {
@@ -26,13 +31,15 @@ struct AddAccountSheet: View {
                             Text(t.displayName).tag(t)
                         }
                     }
+                    .accessibilityIdentifier("account-type-picker")
                     TextField("Currency (e.g. USD)", text: $currency)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.characters)
                 }
-                Section("Opening Balance") {
+                Section(type.isLiability ? "Amount Owed" : "Opening Balance") {
                     TextField("0.00", text: $openingBalanceText)
                         .keyboardType(.decimalPad)
+                        .accessibilityIdentifier("account-opening-balance-field")
                 }
             }
             .navigationTitle("New Account")
@@ -43,11 +50,11 @@ struct AddAccountSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
-                        let balance = Decimal(string: openingBalanceText) ?? 0
+                        guard let enteredBalance else { return }
                         try? viewModel.addAccount(
                             name: name, type: type, currency: currency,
                             colorHex: colorHex, icon: icon,
-                            openingBalance: balance
+                            openingBalance: type.openingBalance(entered: enteredBalance)
                         )
                         dismiss()
                     }
