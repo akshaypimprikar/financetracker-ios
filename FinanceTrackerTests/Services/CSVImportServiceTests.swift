@@ -462,7 +462,7 @@ struct CSVImportServiceTests {
     }
 
     @Test(arguments: [
-        (["amount", "2500.00", "-40.00", "-12.00"], SpendingSign.negative),   // bank account
+        (["amount", "2500.00", "-40.00", "-12.00"], SpendingSign.negative),   // card export with negative charges
         (["amount", "40.00", "12.00", "-300.00"], .positive),                 // card: charges, then a payment
         (["40.00", "12.00"], .positive),                                      // no signs at all
         (["-40.00", "-12.00"], .negative),
@@ -472,13 +472,27 @@ struct CSVImportServiceTests {
         (["amount"], .negative),
         ([], .negative),
     ])
-    func guessesTheSignMostRowsUseAsSpending(amounts: [String], expected: SpendingSign) {
+    /// Card exports differ (some show charges positive, some negative), so a card's guess reads the file.
+    func guessesTheSignMostRowsUseAsSpendingOnACard(amounts: [String], expected: SpendingSign) {
         let rows = amounts.map { ["2026-05-01", $0, "Payee"] }
 
-        #expect(CSVImportService.guessSpendingSign(rows: rows, amountIndex: 1) == expected)
+        #expect(CSVImportService.guessSpendingSign(rows: rows, amountIndex: 1, isLiability: true) == expected)
     }
 
     @Test func guessIgnoresRowsWithoutTheAmountColumn() {
-        #expect(CSVImportService.guessSpendingSign(rows: [["Statement"], ["2026-05-01", "9.00", "Cafe"]], amountIndex: 1) == .positive)
+        #expect(CSVImportService.guessSpendingSign(rows: [["Statement"], ["2026-05-01", "9.00", "Cafe"]], amountIndex: 1, isLiability: true) == .positive)
+    }
+
+    /// A savings or payroll file can hold more deposits than withdrawals; bank exports show spending as negative,
+    /// so a vote there would reverse every row.
+    @Test(arguments: [
+        ["amount", "100.00", "100.00", "100.00", "-40.00"],
+        ["40.00", "12.00"],
+        ["-40.00", "-12.00"],
+    ])
+    func aBankAccountGuessesNegativeWhateverMostRowsUse(amounts: [String]) {
+        let rows = amounts.map { ["2026-05-01", $0, "Payee"] }
+
+        #expect(CSVImportService.guessSpendingSign(rows: rows, amountIndex: 1, isLiability: false) == .negative)
     }
 }

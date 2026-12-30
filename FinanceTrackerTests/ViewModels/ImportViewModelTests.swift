@@ -984,31 +984,49 @@ struct ImportViewModelTests {
 
     // MARK: Spending or income
 
-    private func makeSignViewModel(suggester: any CategorySuggesting = FakeCategorySuggesting()) throws -> ImportViewModel {
+    private func makeSignViewModel(
+        suggester: any CategorySuggesting = FakeCategorySuggesting(),
+        accountType: AccountType? = nil
+    ) throws -> ImportViewModel {
         let ctx = ModelContext(try makeContainer())
-        return ImportViewModel(
+        let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
             importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: suggester
         )
+        vm.selectedAccount = accountType.map { Account(name: "Import target", type: $0) }
+        return vm
     }
 
-    /// The preview shows 5 rows, but the guess has to see past an opening run of deposits.
+    /// The preview shows 5 rows, but a card's guess has to see past an opening run of payments.
     @Test func spendingSignGuessReadsMoreThanThePreviewRows() throws {
-        let vm = try makeSignViewModel()
-        let deposits = (1...6).map { "2026-05-0\($0),100.00,Deposit" }
-        let purchases = (10...19).map { "2026-05-\($0),-5.00,Cafe" }
+        let vm = try makeSignViewModel(accountType: .creditCard)
+        let payments = (1...6).map { "2026-05-0\($0),-100.00,Payment" }
+        let charges = (10...19).map { "2026-05-\($0),5.00,Cafe" }
 
-        vm.loadCSV((["date,amount,payee"] + deposits + purchases).joined(separator: "\n"))
+        vm.loadCSV((["date,amount,payee"] + payments + charges).joined(separator: "\n"))
 
         #expect(vm.csvSampleRows.count == 5)
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .positive)
+    }
+
+    /// A savings file with more deposits than withdrawals must not be guessed as "spending is positive".
+    @Test func spendingSignGuessFollowsTheSelectedAccount() throws {
+        let vm = try makeSignViewModel(accountType: .savings)
+        vm.loadCSV("2026-05-01,100.00,Deposit\n2026-05-02,100.00,Deposit\n2026-05-03,-40.00,Withdrawal")
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
+
+        vm.selectedAccount = Account(name: "Card", type: .creditCard)
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .positive)
+
+        vm.selectedAccount = nil
         #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
     }
 
     @Test func spendingSignGuessFollowsTheLoadedFile() throws {
-        let vm = try makeSignViewModel()
+        let vm = try makeSignViewModel(accountType: .creditCard)
         vm.loadCSV("2026-05-01,-5.00,Cafe")
         #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
 
