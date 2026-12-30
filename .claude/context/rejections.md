@@ -1081,3 +1081,9 @@
 **Rule violated:** no formal rule, caught before this review
 **File:** FinanceTracker/Views/Import/ImportSheet.swift:318
 **Caught by:** code-review pass (medium, at 66d25d7)
+
+## 2026-12-30 — PR#237 — Preview rows keyed on importHash after rows sharing a hash could differ in type
+**What was wrong:** the import preview's `ForEach` used `importHash` as the row ID; the hash ignores the sign, so a same-day purchase and refund with the same payee and amount in one file shared an ID while showing different types, and SwiftUI could draw the wrong color or chip
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Import/ImportSheet.swift:354
+**Caught by:** this review (Round 1)
