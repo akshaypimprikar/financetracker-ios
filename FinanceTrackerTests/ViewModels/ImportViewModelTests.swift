@@ -1054,6 +1054,30 @@ struct ImportViewModelTests {
         #expect(vm.spendingSign == .positive)
     }
 
+    /// The import sheet's view model outlives a visit to the Accounts tab; a deleted account must not stay selected.
+    @Test func loadDropsASelectedAccountThatWasDeleted() throws {
+        let ctx = ModelContext(try makeContainer())
+        let repo = SwiftDataAccountRepository(context: ctx)
+        let kept = Account(name: "Kept", type: .checking)
+        let deleted = Account(name: "Deleted", type: .creditCard)
+        try repo.save(kept)
+        try repo.save(deleted)
+        let vm = ImportViewModel(
+            accountRepo: repo,
+            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
+            importWriter: FakeTransactionImportWriting(),
+            categoryRepo: SwiftDataCategoryRepository(context: ctx),
+            categorySuggester: FakeCategorySuggesting()
+        )
+        try vm.load()
+        vm.selectedAccount = deleted
+
+        try repo.delete(deleted)
+        try vm.load()
+
+        #expect(vm.selectedAccount === kept)
+    }
+
     @Test func theSpendingSignGuessFollowsTheAccountUntilPickedByHand() throws {
         let vm = try makeSignViewModel(accountType: .savings)
         vm.loadCSV("2026-05-01,5.00,Deposit\n2026-05-02,7.00,Deposit")
