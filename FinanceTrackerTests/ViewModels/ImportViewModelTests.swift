@@ -1034,6 +1034,37 @@ struct ImportViewModelTests {
         #expect(vm.guessedSpendingSign(amountIndex: 1) == .positive)
     }
 
+    /// The picker follows the guess until the user picks a value; after that, changing the account or the
+    /// amount column must not silently switch it back (a card's charges would be saved as income).
+    @Test func aSpendingSignPickedByHandSurvivesAccountAndColumnChanges() throws {
+        let vm = try makeSignViewModel(accountType: .creditCard)
+        vm.loadCSV("2026-05-01,5.00,Cafe\n2026-05-02,7.00,Cafe")
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .positive)
+
+        vm.chooseSpendingSign(.negative)
+        vm.selectedAccount = Account(name: "Other card", type: .creditCard)
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        vm.refreshSpendingSignGuess(amountIndex: 0)
+        #expect(vm.spendingSign == .negative)
+
+        // A new file is a new question: the guess applies again.
+        vm.loadCSV("2026-05-01,5.00,Cafe")
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .positive)
+    }
+
+    @Test func theSpendingSignGuessFollowsTheAccountUntilPickedByHand() throws {
+        let vm = try makeSignViewModel(accountType: .savings)
+        vm.loadCSV("2026-05-01,5.00,Deposit\n2026-05-02,7.00,Deposit")
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .negative)
+
+        vm.selectedAccount = Account(name: "Card", type: .creditCard)
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .positive)
+    }
+
     /// Suggestions and the category chips are for spending, so income rows stay out of both.
     @Test func incomeRowsAreNotSuggestedOrGivenASpendingCategory() async throws {
         let suggester = FakeCategorySuggesting()
