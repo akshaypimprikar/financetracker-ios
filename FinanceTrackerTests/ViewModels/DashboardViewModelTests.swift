@@ -123,4 +123,30 @@ struct DashboardViewModelTests {
 
         #expect(vm.categorySpending.isEmpty)
     }
+
+    @Test func netWorthCountsIncomingTransfersAndMatchesAccountsTab() throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        let checking = Account(name: "Checking", type: .checking, openingBalance: 1000)
+        let savings = Account(name: "Savings", type: .savings)
+        ctx.insert(checking)
+        ctx.insert(savings)
+        ctx.insert(Transaction(date: .now, amount: 400, payee: "Move", type: .transfer,
+                               account: checking, toAccount: savings))
+        try ctx.save()
+
+        let accountRepo = SwiftDataAccountRepository(context: ctx)
+        let transactionRepo = SwiftDataTransactionRepository(context: ctx)
+        let dashboard = DashboardViewModel(
+            accountRepo: accountRepo,
+            transactionRepo: transactionRepo,
+            budgetRepo: SwiftDataBudgetRepository(context: ctx)
+        )
+        let accounts = AccountViewModel(accountRepo: accountRepo, transactionRepo: transactionRepo)
+        try dashboard.load()
+        try accounts.load()
+
+        #expect(dashboard.netWorth == 1000)
+        #expect(dashboard.netWorth == accounts.netWorth())
+    }
 }
