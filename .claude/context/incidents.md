@@ -11,3 +11,21 @@
 **Root cause:** Delimiter chosen by `csv.contains(";")` over the whole file, and lines split with `components(separatedBy:)`, which ignores quoting. `ImportViewModel.loadCSV` had a copy of the same logic.
 **Fix:** `CSVImportService.detectDelimiter` (most records with the same field count over the first 10, one-field lines ignored; ties go to more date fields, then `;`) and the RFC 4180 `rows(from:)` tokenizer, shared by `parse` and `loadCSV`.
 **Search terms:** delimiter detection, semicolon, quoted field, RFC 4180, column mapping preview, wrong columns, rows dropped
+
+## 2026-12-30 — Crash reading a transfer whose destination account was deleted
+**Symptom:** `EXC_BREAKPOINT` in the `Account.name` getter (SwiftData `_assertionFailure`) when reading `transaction.toAccount` after that account was deleted.
+**Root cause:** `Transaction.toAccount` has no inverse relationship, so SwiftData doesn't nullify it on delete and the link dangles.
+**Fix:** `SwiftDataAccountRepository.delete` clears `toAccount` on matching transactions first. No inverse was added, because that changes `SchemaV1` for existing stores.
+**Search terms:** toAccount, dangling relationship, deleted account, transfer, inverse, nullify, _assertionFailure, EXC_BREAKPOINT
+
+## 2026-12-30 — Dashboard net worth ignored incoming transfers
+**Symptom:** After a transfer between two accounts, Dashboard net worth dropped by the amount while the Accounts tab was right.
+**Root cause:** `DashboardViewModel.load()` had its own per-account filter that matched only `account`, not `toAccount`, unlike `TransactionRepository.fetch(for:)`.
+**Fix:** The filter in `DashboardViewModel.load()` also matches `toAccount`.
+**Search terms:** net worth mismatch, dashboard, transfer, toAccount
+
+## 2026-12-30 — Typed amounts truncated at a decimal comma, and card debt stored as an asset
+**Symptom:** `12,50` typed on a comma-locale keypad saved as 12. A credit card opening balance of 500 raised net worth.
+**Root cause:** `Decimal(string:)` keeps the longest valid prefix (same as #189, fixed there for CSV only). `.decimalPad` has no minus key and nothing negated a liability's opening balance.
+**Fix:** `AmountInput.decimal(from:locale:)` in the three add sheets; `AccountType.openingBalance(entered:)` negates for liabilities.
+**Search terms:** Decimal(string:), decimalPad, decimal comma, locale, opening balance, credit card, liability sign, amount owed

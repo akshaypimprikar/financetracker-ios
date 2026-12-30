@@ -17,7 +17,7 @@ struct AddTransactionSheet: View {
 
     private var canAdd: Bool {
         !payee.trimmingCharacters(in: .whitespaces).isEmpty &&
-        Decimal(string: amountText) != nil &&
+        AmountInput.decimal(from: amountText) != nil &&
         selectedAccount != nil &&
         (!isTransfer || selectedToAccount != nil)
     }
@@ -79,7 +79,7 @@ struct AddTransactionSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         guard let account = selectedAccount,
-                              let amount = Decimal(string: amountText) else { return }
+                              let amount = AmountInput.decimal(from: amountText) else { return }
                         try? viewModel.add(
                             date: date, amount: amount, payee: payee,
                             notes: notes.isEmpty ? nil : notes,
