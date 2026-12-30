@@ -64,10 +64,13 @@ nonisolated struct CSVImportService {
         }
     }
 
-    /// The sign most rows use, since most statements hold more purchases than deposits. Rows with a
-    /// CR/DR suffix don't depend on the sign, zero has no direction and a header isn't an amount, so
-    /// none of them count. A tie means `.negative`, the more common convention.
-    static func guessSpendingSign(rows: [[String]], amountIndex: Int) -> SpendingSign {
+    /// Bank account exports show spending as negative, and a savings or payroll file can hold more
+    /// deposits than withdrawals, so only a card (`isLiability`) reads the file. For a card it is the sign
+    /// most rows use, since a card statement holds more charges than payments. Rows with a CR/DR suffix
+    /// don't depend on the sign, zero has no direction and a header isn't an amount, so none of them
+    /// count. A tie means `.negative`, the more common convention.
+    static func guessSpendingSign(rows: [[String]], amountIndex: Int, isLiability: Bool) -> SpendingSign {
+        guard isLiability else { return .negative }
         let votes = rows.compactMap { $0.indices.contains(amountIndex) ? amountParts($0[amountIndex]) : nil }
             .filter { $0.suffixType == nil && $0.number.contains { $0.isNumber && $0 != "0" } }
         let negatives = votes.filter(\.isNegative).count

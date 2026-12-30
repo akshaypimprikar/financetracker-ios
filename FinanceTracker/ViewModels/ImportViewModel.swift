@@ -115,9 +115,13 @@ final class ImportViewModel {
         step = .columnMapping
     }
 
-    /// The preselected value for the "Spending is shown as" picker.
+    /// The preselected value for the "Spending is shown as" picker, for the selected account.
     func guessedSpendingSign(amountIndex: Int) -> SpendingSign {
-        CSVImportService.guessSpendingSign(rows: signSampleRows, amountIndex: amountIndex)
+        CSVImportService.guessSpendingSign(
+            rows: signSampleRows,
+            amountIndex: amountIndex,
+            isLiability: selectedAccount?.type.isLiability ?? false
+        )
     }
 
     func applyMapping(_ mapping: ColumnMapping) async throws {

@@ -252,6 +252,20 @@ struct ImportSheet: View {
                 Toggle("First row is header", isOn: $hasHeader)
             }
 
+            Section("Import into account") {
+                if viewModel.accounts.isEmpty {
+                    Text("No accounts yet. Add one in the Accounts tab first.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Picker("Account", selection: $viewModel.selectedAccount) {
+                        ForEach(viewModel.accounts) { account in
+                            Text(account.name).tag(account as Account?)
+                        }
+                    }
+                    .accessibilityIdentifier("import-account-picker")
+                }
+            }
+
             Section {
                 Picker("Spending is shown as", selection: $spendingSign) {
                     Text("Negative (-40.00)").tag(SpendingSign.negative)
@@ -259,7 +273,7 @@ struct ImportSheet: View {
                 }
                 .accessibilityIdentifier("import-spending-sign-picker")
             } footer: {
-                Text("Chosen from your file. Rows with the other sign are imported as income, shown in green in the next step.")
+                Text("Guessed from the account (and, for a credit card, your file). Rows with the other sign are imported as income, shown in green in the next step.")
             }
 
             if !viewModel.csvSampleRows.isEmpty {
@@ -304,6 +318,9 @@ struct ImportSheet: View {
         .onChange(of: amountColIndex, initial: true) {
             spendingSign = viewModel.guessedSpendingSign(amountIndex: amountColIndex)
         }
+        .onChange(of: viewModel.selectedAccount?.id) {
+            spendingSign = viewModel.guessedSpendingSign(amountIndex: amountColIndex)
+        }
     }
 
     // MARK: Step 3 — Preview & confirm
@@ -327,11 +344,7 @@ struct ImportSheet: View {
             }
 
             Section("Import into account") {
-                Picker("Account", selection: $viewModel.selectedAccount) {
-                    ForEach(viewModel.accounts) { account in
-                        Text(account.name).tag(account as Account?)
-                    }
-                }
+                Text(viewModel.selectedAccount?.name ?? "None")
             }
 
             if !viewModel.pendingTransactions.isEmpty {
