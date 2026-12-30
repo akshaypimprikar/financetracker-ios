@@ -9,6 +9,7 @@ struct ImportSheet: View {
     @State private var amountColIndex = 1
     @State private var payeeColIndex = 2
     @State private var hasHeader = true
+    @State private var spendingSign = SpendingSign.negative
 
     var body: some View {
         NavigationStack {
@@ -100,6 +101,7 @@ struct ImportSheet: View {
     }
 
     private func chipState(for tx: ParsedTransaction) -> ChipState? {
+        guard tx.type == .debit else { return nil }
         if let categoryID = tx.categoryID,
            let category = viewModel.allCategories.first(where: { $0.id == categoryID }) {
             return .confirmed(categoryName: category.name)
@@ -250,6 +252,16 @@ struct ImportSheet: View {
                 Toggle("First row is header", isOn: $hasHeader)
             }
 
+            Section {
+                Picker("Spending is shown as", selection: $spendingSign) {
+                    Text("Negative (-40.00)").tag(SpendingSign.negative)
+                    Text("Positive (40.00)").tag(SpendingSign.positive)
+                }
+                .accessibilityIdentifier("import-spending-sign-picker")
+            } footer: {
+                Text("Chosen from your file. Rows with the other sign are imported as income, shown in green in the next step.")
+            }
+
             if !viewModel.csvSampleRows.isEmpty {
                 Section("File preview (first rows)") {
                     ForEach(Array(viewModel.csvSampleRows.prefix(4).enumerated()), id: \.offset) { _, row in
@@ -266,7 +278,8 @@ struct ImportSheet: View {
                         dateIndex: dateColIndex,
                         amountIndex: amountColIndex,
                         payeeIndex: payeeColIndex,
-                        hasHeader: hasHeader
+                        hasHeader: hasHeader,
+                        spendingSign: spendingSign
                     )
                     Task {
                         do {
@@ -286,6 +299,10 @@ struct ImportSheet: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("import-parse-preview-button")
             }
+        }
+        // `initial` covers a newly loaded file, because this step's view is rebuilt for it.
+        .onChange(of: amountColIndex, initial: true) {
+            spendingSign = viewModel.guessedSpendingSign(amountIndex: amountColIndex)
         }
     }
 
@@ -332,6 +349,7 @@ struct ImportSheet: View {
                             VStack(alignment: .trailing, spacing: Theme.Spacing.tight) {
                                 categoryChip(for: tx)
                                 Text(tx.amount, format: .currency(code: viewModel.selectedAccount?.currency ?? Locale.current.currency?.identifier ?? "USD"))
+                                    .foregroundStyle(tx.type == .credit ? Theme.Colors.positive : .primary)
                             }
                         }
                     }

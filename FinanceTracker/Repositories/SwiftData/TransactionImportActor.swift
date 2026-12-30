@@ -29,7 +29,7 @@ actor TransactionImportActor: TransactionImportWriting {
                 date: parsed.date,
                 amount: parsed.amount,
                 payee: parsed.payee,
-                type: .debit,
+                type: parsed.type,
                 importHash: parsed.importHash,
                 account: account,
                 category: category
