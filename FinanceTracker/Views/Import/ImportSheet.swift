@@ -351,7 +351,9 @@ struct ImportSheet: View {
 
             if !viewModel.pendingTransactions.isEmpty {
                 Section("Transactions to import") {
-                    ForEach(viewModel.pendingTransactions, id: \.importHash) { tx in
+                    // Keyed by position: a same-day purchase and refund with the same payee and amount share an
+                    // importHash (it ignores the sign) but show different types.
+                    ForEach(Array(viewModel.pendingTransactions.enumerated()), id: \.offset) { _, tx in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(tx.payee)

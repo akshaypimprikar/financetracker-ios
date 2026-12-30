@@ -27,7 +27,7 @@ final class ImportViewModel {
     private(set) var step: ImportStep = .filePicker
     private(set) var rawCSVText: String = ""
     private(set) var csvSampleRows: [[String]] = []
-    /// More rows than the preview shows, for `guessedSpendingSign`: the first few can all be deposits.
+    /// More rows than the preview shows, for `guessedSpendingSign`: on a card statement the first few can all be payments.
     private var signSampleRows: [[String]] = []
     /// The "Spending is shown as" picker's value: the guess until the user picks one.
     private(set) var spendingSign: SpendingSign = .negative
@@ -101,6 +101,8 @@ final class ImportViewModel {
 
     func load() throws {
         accounts = try accountRepo.fetchAll()
+        // An account deleted since the last load must not stay selected: reading a deleted model traps.
+        if let selected = selectedAccount, !accounts.contains(where: { $0 === selected }) { selectedAccount = nil }
         if selectedAccount == nil { selectedAccount = accounts.first }
         categories = try categoryRepo.fetchAll()
     }
