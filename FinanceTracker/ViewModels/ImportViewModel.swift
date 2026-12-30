@@ -29,6 +29,9 @@ final class ImportViewModel {
     private(set) var csvSampleRows: [[String]] = []
     /// More rows than the preview shows, for `guessedSpendingSign`: the first few can all be deposits.
     private var signSampleRows: [[String]] = []
+    /// The "Spending is shown as" picker's value: the guess until the user picks one.
+    private(set) var spendingSign: SpendingSign = .negative
+    private var spendingSignPickedByUser = false
     private(set) var pendingTransactions: [ParsedTransaction] = []
     private(set) var skippedCount: Int = 0
     private(set) var accounts: [Account] = []
@@ -112,6 +115,7 @@ final class ImportViewModel {
             limit: Self.signSampleRowLimit
         )
         csvSampleRows = Array(signSampleRows.prefix(Self.previewRowLimit))
+        spendingSignPickedByUser = false
         step = .columnMapping
     }
 
@@ -122,6 +126,18 @@ final class ImportViewModel {
             amountIndex: amountIndex,
             isLiability: selectedAccount?.type.isLiability ?? false
         )
+    }
+
+    /// Sets the picker to the guess, unless the user already picked a value for this file: changing the
+    /// account or the amount column must not silently switch their choice back.
+    func refreshSpendingSignGuess(amountIndex: Int) {
+        guard !spendingSignPickedByUser else { return }
+        spendingSign = guessedSpendingSign(amountIndex: amountIndex)
+    }
+
+    func chooseSpendingSign(_ sign: SpendingSign) {
+        spendingSign = sign
+        spendingSignPickedByUser = true
     }
 
     func applyMapping(_ mapping: ColumnMapping) async throws {
@@ -349,6 +365,7 @@ final class ImportViewModel {
         rawCSVText = ""
         csvSampleRows = []
         signSampleRows = []
+        spendingSignPickedByUser = false
         clearCurrentAttempt()
         importFailure = nil
     }

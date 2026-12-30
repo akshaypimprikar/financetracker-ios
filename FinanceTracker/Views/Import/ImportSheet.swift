@@ -9,7 +9,6 @@ struct ImportSheet: View {
     @State private var amountColIndex = 1
     @State private var payeeColIndex = 2
     @State private var hasHeader = true
-    @State private var spendingSign = SpendingSign.negative
 
     var body: some View {
         NavigationStack {
@@ -267,7 +266,10 @@ struct ImportSheet: View {
             }
 
             Section {
-                Picker("Spending is shown as", selection: $spendingSign) {
+                Picker("Spending is shown as", selection: Binding(
+                    get: { viewModel.spendingSign },
+                    set: { viewModel.chooseSpendingSign($0) }
+                )) {
                     Text("Negative (-40.00)").tag(SpendingSign.negative)
                     Text("Positive (40.00)").tag(SpendingSign.positive)
                 }
@@ -293,7 +295,7 @@ struct ImportSheet: View {
                         amountIndex: amountColIndex,
                         payeeIndex: payeeColIndex,
                         hasHeader: hasHeader,
-                        spendingSign: spendingSign
+                        spendingSign: viewModel.spendingSign
                     )
                     Task {
                         do {
@@ -316,10 +318,10 @@ struct ImportSheet: View {
         }
         // `initial` covers a newly loaded file, because this step's view is rebuilt for it.
         .onChange(of: amountColIndex, initial: true) {
-            spendingSign = viewModel.guessedSpendingSign(amountIndex: amountColIndex)
+            viewModel.refreshSpendingSignGuess(amountIndex: amountColIndex)
         }
         .onChange(of: viewModel.selectedAccount?.id) {
-            spendingSign = viewModel.guessedSpendingSign(amountIndex: amountColIndex)
+            viewModel.refreshSpendingSignGuess(amountIndex: amountColIndex)
         }
     }
 
