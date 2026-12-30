@@ -130,10 +130,12 @@ struct SwiftDataAccountRepositoryTests {
             try ctx.save()
         }
 
-        let ctx = ModelContext(try ModelContainer(for: schema, configurations: [config]))
-        let accountRepo = SwiftDataAccountRepository(context: ctx)
-        try accountRepo.clearLinksToDeletedAccounts()
+        let container = try ModelContainer(for: schema, configurations: [config])
+        try SwiftDataAccountRepository(context: ModelContext(container)).clearLinksToDeletedAccounts()
 
+        // A second context sees the repair only if it was saved.
+        let ctx = ModelContext(container)
+        let accountRepo = SwiftDataAccountRepository(context: ctx)
         let transactionRepo = SwiftDataTransactionRepository(context: ctx)
         let transfers = try transactionRepo.fetchAll()
         #expect(transfers.count == 2)

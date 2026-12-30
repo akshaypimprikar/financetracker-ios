@@ -36,7 +36,8 @@ struct AmountInputTests {
     }
 
     /// Anything not understood in full is rejected, never cut to a valid prefix.
-    @Test(arguments: ["", " ", ".", "-", "12,50", "1,234.56", "1.2.3", "12abc", "abc", "1 2", "--5"])
+    @Test(arguments: ["", " ", ".", "-", "12,50", "1,234.56", "1.2.3", "12abc", "abc", "1 2", "--5",
+                     "5\u{00B2}", "1\u{2460}", "\u{4E94}"])
     func textThatDoesNotFullyParseIsRejected(text: String) {
         #expect(AmountInput.decimal(from: text, locale: us) == nil)
     }
