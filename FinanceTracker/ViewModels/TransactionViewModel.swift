@@ -38,6 +38,8 @@ final class TransactionViewModel {
         transactions = try transactionRepo.fetchAll()
         accounts = try accountRepo.fetchAll()
         categories = try categoryRepo.fetchAll()
+        // An account deleted elsewhere would leave the filter matching nothing.
+        if let selected = selectedAccount, !accounts.contains(where: { $0 === selected }) { selectedAccount = nil }
     }
 
     var filteredTransactions: [Transaction] {

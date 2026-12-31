@@ -96,6 +96,62 @@ struct TransactionViewModelTests {
         #expect(vm.filteredTransactions[0].payee == "Coffee")
     }
 
+    @Test func deletingTheFilteredAccountResetsTheFilterOnReload() throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        let checking = Account(name: "Checking", type: .checking)
+        let savings = Account(name: "Savings", type: .savings)
+        ctx.insert(checking)
+        ctx.insert(savings)
+        ctx.insert(Transaction(date: .now, amount: 25, payee: "Coffee",
+                               type: .debit, account: checking))
+        ctx.insert(Transaction(date: .now, amount: 100, payee: "Interest",
+                               type: .credit, account: savings))
+        try ctx.save()
+
+        let accountRepo = SwiftDataAccountRepository(context: ctx)
+        let vm = TransactionViewModel(
+            transactionRepo: SwiftDataTransactionRepository(context: ctx),
+            accountRepo: accountRepo,
+            categoryRepo: SwiftDataCategoryRepository(context: ctx)
+        )
+        try vm.load()
+        vm.selectedAccount = checking
+
+        try accountRepo.delete(checking)
+        try vm.load()
+
+        #expect(vm.selectedAccount == nil)
+        #expect(vm.filteredTransactions.map(\.payee) == ["Interest"])
+    }
+
+    @Test func reloadKeepsAFilterOnAnAccountThatStillExists() throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        let checking = Account(name: "Checking", type: .checking)
+        let savings = Account(name: "Savings", type: .savings)
+        ctx.insert(checking)
+        ctx.insert(savings)
+        ctx.insert(Transaction(date: .now, amount: 25, payee: "Coffee",
+                               type: .debit, account: checking))
+        try ctx.save()
+
+        let accountRepo = SwiftDataAccountRepository(context: ctx)
+        let vm = TransactionViewModel(
+            transactionRepo: SwiftDataTransactionRepository(context: ctx),
+            accountRepo: accountRepo,
+            categoryRepo: SwiftDataCategoryRepository(context: ctx)
+        )
+        try vm.load()
+        vm.selectedAccount = checking
+
+        try accountRepo.delete(savings)
+        try vm.load()
+
+        #expect(vm.selectedAccount === checking)
+        #expect(vm.filteredTransactions.map(\.payee) == ["Coffee"])
+    }
+
     @Test func filteredTransactionsIsMemoizedAcrossRepeatedAccess() throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)

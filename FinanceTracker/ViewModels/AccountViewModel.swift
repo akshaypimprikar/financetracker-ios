@@ -5,6 +5,10 @@ import Observation
 final class AccountViewModel {
     private(set) var accounts: [Account] = []
 
+    /// Runs after a delete is saved. Deleting an account deletes its transactions, so other
+    /// view models must reload before their lists use the deleted ones again.
+    @ObservationIgnored var onAccountDeleted: (() -> Void)?
+
     var currency: String {
         accounts.first(where: { !$0.isArchived })?.currency ?? "USD"
     }
@@ -66,6 +70,8 @@ final class AccountViewModel {
 
     func delete(_ account: Account) throws {
         try accountRepo.delete(account)
+        // The delete is saved: other view models must reload even if the re-fetch throws.
+        defer { onAccountDeleted?() }
         accounts = try accountRepo.fetchAll()
     }
 

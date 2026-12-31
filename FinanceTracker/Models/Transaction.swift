@@ -44,3 +44,10 @@ final class Transaction {
         self.category = category
     }
 }
+
+extension Transaction {
+    /// True once the transaction has been deleted and saved, directly or with its account.
+    /// A view that still holds it must check this first: any persisted property read on it traps.
+    /// Also true before the first insert, which no view shows.
+    var isRemovedFromStore: Bool { modelContext == nil }
+}
