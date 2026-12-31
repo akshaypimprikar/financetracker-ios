@@ -94,6 +94,49 @@ struct AccountViewModelTests {
         #expect(vm.accounts.isEmpty)
     }
 
+    @Test func deleteAccountCallsOnAccountDeletedAfterSaving() throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        let checking = Account(name: "Checking", type: .checking)
+        ctx.insert(checking)
+        ctx.insert(Transaction(date: .now, amount: 25, payee: "Coffee",
+                               type: .debit, account: checking))
+        try ctx.save()
+
+        let transactionRepo = SwiftDataTransactionRepository(context: ctx)
+        let vm = AccountViewModel(
+            accountRepo: SwiftDataAccountRepository(context: ctx),
+            transactionRepo: transactionRepo
+        )
+        try vm.load()
+        var transactionsSeenByCallback: Int?
+        vm.onAccountDeleted = { transactionsSeenByCallback = (try? transactionRepo.fetchAll())?.count }
+
+        try vm.delete(checking)
+
+        #expect(transactionsSeenByCallback == 0)
+    }
+
+    @Test func archiveDoesNotCallOnAccountDeleted() throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        let checking = Account(name: "Checking", type: .checking)
+        ctx.insert(checking)
+        try ctx.save()
+
+        let vm = AccountViewModel(
+            accountRepo: SwiftDataAccountRepository(context: ctx),
+            transactionRepo: SwiftDataTransactionRepository(context: ctx)
+        )
+        try vm.load()
+        var calls = 0
+        vm.onAccountDeleted = { calls += 1 }
+
+        try vm.archive(checking)
+
+        #expect(calls == 0)
+    }
+
     @Test func archiveAccountSetsIsArchivedAndRefreshes() throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)

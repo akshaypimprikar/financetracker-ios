@@ -71,6 +71,8 @@ final class UITestAccountFlowTests: UITestBase {
 
         app.tabBars.firstMatch.buttons["Transactions"].tap()
         XCTAssertTrue(app.staticTexts["Transaction Deleted"].waitForExistence(timeout: timeout))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: timeout))
     }
 
     func testEmptyStateShowsWhenNoAccountsExist() {
