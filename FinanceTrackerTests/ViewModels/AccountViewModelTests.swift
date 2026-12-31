@@ -40,7 +40,8 @@ struct AccountViewModelTests {
         #expect(vm.balance(for: account) == 400)
     }
 
-    @Test func netWorthExcludesArchivedAccounts() throws {
+    /// Archive was removed: an account flagged `isArchived` by an older build counts again.
+    @Test func netWorthIncludesAccountsFlaggedArchived() throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)
         ctx.insert(Account(name: "Active", type: .checking, openingBalance: 1000))
@@ -54,7 +55,7 @@ struct AccountViewModelTests {
         )
         try vm.load()
 
-        #expect(vm.netWorth() == 1000)
+        #expect(vm.netWorth() == 1500)
     }
 
     @Test func addAccountPersistsAndRefreshes() throws {
@@ -133,45 +134,6 @@ struct AccountViewModelTests {
 
         #expect(throws: (any Error).self) { try vm.delete(checking) }
         #expect(calls == 1)
-    }
-
-    @Test func archiveDoesNotCallOnAccountDeleted() throws {
-        let container = try makeContainer()
-        let ctx = ModelContext(container)
-        let checking = Account(name: "Checking", type: .checking)
-        ctx.insert(checking)
-        try ctx.save()
-
-        let vm = AccountViewModel(
-            accountRepo: SwiftDataAccountRepository(context: ctx),
-            transactionRepo: SwiftDataTransactionRepository(context: ctx)
-        )
-        try vm.load()
-        var calls = 0
-        vm.onAccountDeleted = { calls += 1 }
-
-        try vm.archive(checking)
-
-        #expect(calls == 0)
-    }
-
-    @Test func archiveAccountSetsIsArchivedAndRefreshes() throws {
-        let container = try makeContainer()
-        let ctx = ModelContext(container)
-        ctx.insert(Account(name: "Old", type: .savings))
-        try ctx.save()
-
-        let vm = AccountViewModel(
-            accountRepo: SwiftDataAccountRepository(context: ctx),
-            transactionRepo: SwiftDataTransactionRepository(context: ctx)
-        )
-        try vm.load()
-        let account = vm.accounts[0]
-        #expect(account.isArchived == false)
-
-        try vm.archive(account)
-
-        #expect(vm.accounts[0].isArchived == true)
     }
 
     @Test func runningBalanceDataReturnsEmptyWhenNoTransactions() throws {
