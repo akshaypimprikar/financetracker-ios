@@ -89,7 +89,7 @@ final class UITestAccountFlowTests: UITestBase {
         XCTAssertTrue(alert.staticTexts["Its 1 transaction will be deleted too. This can't be undone."].exists)
         alert.buttons["Cancel"].tap()
 
-        XCTAssertFalse(alert.exists)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: timeout))
         XCTAssertTrue(app.staticTexts["My Bank"].exists)
     }
 
