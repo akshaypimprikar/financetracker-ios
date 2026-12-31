@@ -20,3 +20,9 @@ final class Budget {
         self.category = category
     }
 }
+
+extension Budget {
+    /// True once the budget has been deleted and saved, directly or with its category.
+    /// A view that still holds it must check this first: any persisted property read on it traps.
+    var isRemovedFromStore: Bool { modelContext == nil }
+}

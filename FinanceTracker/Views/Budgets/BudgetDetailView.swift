@@ -9,6 +9,18 @@ struct BudgetDetailView: View {
     @State private var spendingData: [MonthlySpendingPoint] = []
 
     var body: some View {
+        // Deleting the category deletes its budgets; this screen can redraw after that.
+        if budget.isRemovedFromStore {
+            ContentUnavailableView("Budget Deleted", systemImage: "trash",
+                                   description: Text("This budget no longer exists."))
+                .navigationTitle("Budget")
+                .navigationBarTitleDisplayMode(.inline)
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         List {
             Section("Progress") {
                 HStack {
