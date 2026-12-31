@@ -4,6 +4,13 @@ struct TransactionRow: View {
     let transaction: Transaction
 
     var body: some View {
+        // A row SwiftUI keeps alive can redraw after its transaction is deleted.
+        if !transaction.isRemovedFromStore {
+            content
+        }
+    }
+
+    private var content: some View {
         HStack {
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                 Text(transaction.payee)

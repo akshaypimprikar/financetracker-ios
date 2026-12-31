@@ -6,6 +6,18 @@ struct TransactionDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // Still on screen after its account was deleted on another tab.
+        if transaction.isRemovedFromStore {
+            ContentUnavailableView("Transaction Deleted", systemImage: "trash",
+                                   description: Text("This transaction no longer exists."))
+                .navigationTitle("Transaction")
+                .navigationBarTitleDisplayMode(.inline)
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         List {
             Section {
                 LabeledContent("Payee", value: transaction.payee)
