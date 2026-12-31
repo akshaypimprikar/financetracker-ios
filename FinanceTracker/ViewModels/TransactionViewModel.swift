@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 @Observable
-final class TransactionViewModel {
+final class TransactionViewModel: ShowsErrors {
+    var errorMessage: String?
     // Any new input to `filteredTransactions` below must invalidate the cache
     // here too, or it will silently return stale results.
     private(set) var transactions: [Transaction] = [] {

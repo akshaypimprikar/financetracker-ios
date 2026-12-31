@@ -20,7 +20,9 @@ struct SettingsView: View {
                     }
                     .onDelete { indexSet in
                         for index in indexSet {
-                            try? categoryVM.delete(expenseCategories[index])
+                            categoryVM.attempt("Couldn't delete the category.") {
+                                try categoryVM.delete(expenseCategories[index])
+                            }
                         }
                     }
                 }
@@ -33,7 +35,9 @@ struct SettingsView: View {
                     }
                     .onDelete { indexSet in
                         for index in indexSet {
-                            try? categoryVM.delete(incomeCategories[index])
+                            categoryVM.attempt("Couldn't delete the category.") {
+                                try categoryVM.delete(incomeCategories[index])
+                            }
                         }
                     }
                 }
@@ -57,6 +61,9 @@ struct SettingsView: View {
         .sheet(isPresented: $isPresentingAdd) {
             AddCategorySheet(categoryVM: categoryVM)
         }
-        .onAppear { try? categoryVM.load() }
+        .onAppear {
+            categoryVM.attempt("Couldn't load your categories.") { try categoryVM.load() }
+        }
+        .errorAlert($categoryVM.errorMessage)
     }
 }

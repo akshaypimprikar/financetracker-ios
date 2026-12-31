@@ -2,8 +2,6 @@ import SwiftUI
 
 struct TransactionDetailView: View {
     let transaction: Transaction
-    let viewModel: TransactionViewModel
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         // Still on screen after its account was deleted on another tab.
@@ -50,13 +48,5 @@ struct TransactionDetailView: View {
         }
         .navigationTitle("Transaction")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Delete", role: .destructive) {
-                    try? viewModel.delete(transaction)
-                    dismiss()
-                }
-            }
-        }
     }
 }

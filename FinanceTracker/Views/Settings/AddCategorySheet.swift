@@ -7,6 +7,7 @@ struct AddCategorySheet: View {
     @State private var name = ""
     @State private var type = CategoryType.expense
     @State private var icon = "tag.fill"
+    @State private var errorMessage: String?
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
     private var nearDuplicate: Category? {
@@ -39,6 +40,7 @@ struct AddCategorySheet: View {
             }
             .navigationTitle("New Category")
             .navigationBarTitleDisplayMode(.inline)
+            .errorAlert($errorMessage)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -46,9 +48,13 @@ struct AddCategorySheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         guard canAdd else { return }
-                        try? categoryVM.add(name: trimmedName, icon: icon,
-                                            colorHex: "#888888", type: type)
-                        dismiss()
+                        do {
+                            try categoryVM.add(name: trimmedName, icon: icon,
+                                               colorHex: "#888888", type: type)
+                            dismiss()
+                        } catch {
+                            errorMessage = "Couldn't save the category. Try again."
+                        }
                     }
                     .disabled(!canAdd)
                     .accessibilityIdentifier("add-category-confirm")

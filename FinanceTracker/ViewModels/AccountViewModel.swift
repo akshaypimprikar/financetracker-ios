@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 @Observable
-final class AccountViewModel {
+final class AccountViewModel: ShowsErrors {
+    var errorMessage: String?
     private(set) var accounts: [Account] = []
 
     /// Runs after a delete is saved. Deleting an account deletes its transactions, so other

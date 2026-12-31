@@ -6,6 +6,10 @@ All notable changes to FinanceTracker are documented here.
 
 ## [Unreleased]
 
+### Changed
+- **Failed actions now say so.** Loading a tab, adding an account, transaction, budget or category, and deleting from a list dropped errors without a word. Each now shows a "Something Went Wrong" alert naming what failed, and an Add sheet stays open with what you typed so you can try again. A CSV file that can't be opened now explains why instead of doing nothing.
+- **Delete moved off the transaction and budget detail screens.** Delete from the list with a swipe.
+
 ### Removed
 - **Archive.** An archived account disappeared with no way to bring it back. Delete is the one way to remove an account now. Accounts archived by an earlier version show up again on the Accounts tab and count in net worth.
 

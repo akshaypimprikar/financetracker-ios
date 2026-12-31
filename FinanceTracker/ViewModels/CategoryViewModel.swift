@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 @Observable
-final class CategoryViewModel {
+final class CategoryViewModel: ShowsErrors {
+    var errorMessage: String?
     private(set) var categories: [Category] = []
 
     private let categoryRepo: any CategoryRepositoryProtocol

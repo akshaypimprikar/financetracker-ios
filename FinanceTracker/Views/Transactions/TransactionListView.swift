@@ -24,7 +24,7 @@ struct TransactionListView: View {
             } else {
                 ForEach(viewModel.filteredTransactions) { tx in
                     NavigationLink {
-                        TransactionDetailView(transaction: tx, viewModel: viewModel)
+                        TransactionDetailView(transaction: tx)
                     } label: {
                         TransactionRow(transaction: tx)
                     }
@@ -32,7 +32,9 @@ struct TransactionListView: View {
                 .onDelete { indexSet in
                     let txs = viewModel.filteredTransactions
                     for index in indexSet {
-                        try? viewModel.delete(txs[index])
+                        viewModel.attempt("Couldn't delete the transaction.") {
+                            try viewModel.delete(txs[index])
+                        }
                     }
                 }
             }
@@ -54,9 +56,14 @@ struct TransactionListView: View {
         }
         .sheet(isPresented: $isPresentingImport) {
             ImportSheet(viewModel: importVM)
-                .onDisappear { try? viewModel.load() }
+                .onDisappear { loadTransactions() }
         }
-        .onAppear { try? viewModel.load() }
+        .onAppear { loadTransactions() }
+        .errorAlert($viewModel.errorMessage)
+    }
+
+    private func loadTransactions() {
+        viewModel.attempt("Couldn't load your transactions.") { try viewModel.load() }
     }
 
     private var accountFilterPicker: some View {

@@ -46,10 +46,8 @@ struct BudgetListView: View {
                     }
                     .onDelete { indexSet in
                         for index in indexSet {
-                            do {
+                            viewModel.attempt("Couldn't delete the budget.") {
                                 try viewModel.delete(viewModel.budgets[index].0)
-                            } catch {
-                                viewModel.markLoadFailed()
                             }
                         }
                     }
@@ -68,32 +66,12 @@ struct BudgetListView: View {
         }
         .onAppear { loadBudgets() }
         .onDisappear { loadTask?.cancel() }
-        .alert(
-            "Couldn't Update Budgets",
-            isPresented: Binding(
-                get: { viewModel.loadFailed },
-                set: { isPresented in
-                    if !isPresented { viewModel.dismissLoadFailure() }
-                }
-            )
-        ) {
-            Button("OK") { }
-        } message: {
-            Text("Something went wrong loading or updating your budgets. Try again.")
-        }
+        .errorAlert($viewModel.errorMessage)
     }
 
-    /// Shared by the debounced month-change reload and the initial `onAppear` load —
-    /// one place owns "load failed, tell the user" so the two call sites can't drift
-    /// out of sync. `.onDelete` above calls `markLoadFailed()` directly instead (a
-    /// delete failure isn't a load failure, but reuses the same alert rather than
-    /// adding a second failure state for one extra call site).
+    /// Shared by the debounced month-change reload and the initial `onAppear` load.
     private func loadBudgets() {
-        do {
-            try viewModel.load()
-        } catch {
-            viewModel.markLoadFailed()
-        }
+        viewModel.attempt("Couldn't load your budgets.") { try viewModel.load() }
     }
 }
 

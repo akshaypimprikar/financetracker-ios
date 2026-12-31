@@ -8,7 +8,8 @@ struct CategorySpending: Identifiable {
 }
 
 @Observable
-final class DashboardViewModel {
+final class DashboardViewModel: ShowsErrors {
+    var errorMessage: String?
     private(set) var netWorth: Decimal = 0
     private(set) var spendingThisMonth: Decimal = 0
     private(set) var categorySpending: [CategorySpending] = []

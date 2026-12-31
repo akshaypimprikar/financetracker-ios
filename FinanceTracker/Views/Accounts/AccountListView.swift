@@ -44,7 +44,9 @@ struct AccountListView: View {
                         }
                         .onDelete { indexSet in
                             for index in indexSet {
-                                try? viewModel.delete(assets[index])
+                                viewModel.attempt("Couldn't delete the account.") {
+                                    try viewModel.delete(assets[index])
+                                }
                             }
                         }
                     }
@@ -62,7 +64,9 @@ struct AccountListView: View {
                         }
                         .onDelete { indexSet in
                             for index in indexSet {
-                                try? viewModel.delete(liabilities[index])
+                                viewModel.attempt("Couldn't delete the account.") {
+                                    try viewModel.delete(liabilities[index])
+                                }
                             }
                         }
                     }
@@ -79,7 +83,10 @@ struct AccountListView: View {
         .sheet(isPresented: $isPresentingAdd) {
             AddAccountSheet(viewModel: viewModel)
         }
-        .onAppear { try? viewModel.load() }
+        .onAppear {
+            viewModel.attempt("Couldn't load your accounts.") { try viewModel.load() }
+        }
+        .errorAlert($viewModel.errorMessage)
     }
 }
 

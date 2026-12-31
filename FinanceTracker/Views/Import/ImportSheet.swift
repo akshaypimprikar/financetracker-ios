@@ -36,11 +36,16 @@ struct ImportSheet: View {
             isPresented: $isPickingFile,
             allowedContentTypes: [.commaSeparatedText, .plainText]
         ) { result in
-            guard let url = try? result.get() else { return }
-            guard url.startAccessingSecurityScopedResource() else { return }
+            guard case .success(let url) = result, url.startAccessingSecurityScopedResource() else {
+                viewModel.markFileUnreadable()
+                return
+            }
             defer { url.stopAccessingSecurityScopedResource() }
-            guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
-            viewModel.loadCSV(text)
+            do {
+                viewModel.loadCSV(try String(contentsOf: url, encoding: .utf8))
+            } catch {
+                viewModel.markFileUnreadable()
+            }
         }
         .onAppear {
             viewModel.onImportCompleted = { dismiss() }
@@ -87,6 +92,8 @@ struct ImportSheet: View {
             return "The file couldn't be read with this column mapping. Check that the columns match your CSV and try again."
         case .loadFailed:
             return "Your accounts and categories couldn't be loaded. Close and reopen to try again."
+        case .fileUnreadable:
+            return "This file couldn't be read. Choose a CSV file exported from your bank."
         }
     }
 

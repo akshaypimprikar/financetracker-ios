@@ -12,6 +12,7 @@ struct AddTransactionSheet: View {
     @State private var selectedAccount: Account?
     @State private var selectedToAccount: Account?
     @State private var selectedCategoryID: UUID?
+    @State private var errorMessage: String?
 
     private var isTransfer: Bool { type == .transfer }
 
@@ -72,6 +73,7 @@ struct AddTransactionSheet: View {
             }
             .navigationTitle("Add Transaction")
             .navigationBarTitleDisplayMode(.inline)
+            .errorAlert($errorMessage)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -80,14 +82,18 @@ struct AddTransactionSheet: View {
                     Button("Add") {
                         guard let account = selectedAccount,
                               let amount = AmountInput.decimal(from: amountText) else { return }
-                        try? viewModel.add(
-                            date: date, amount: amount, payee: payee,
-                            notes: notes.isEmpty ? nil : notes,
-                            type: type, account: account,
-                            toAccount: isTransfer ? selectedToAccount : nil,
-                            category: isTransfer ? nil : viewModel.categories.first { $0.id == selectedCategoryID }
-                        )
-                        dismiss()
+                        do {
+                            try viewModel.add(
+                                date: date, amount: amount, payee: payee,
+                                notes: notes.isEmpty ? nil : notes,
+                                type: type, account: account,
+                                toAccount: isTransfer ? selectedToAccount : nil,
+                                category: isTransfer ? nil : viewModel.categories.first { $0.id == selectedCategoryID }
+                            )
+                            dismiss()
+                        } catch {
+                            errorMessage = "Couldn't save the transaction. Try again."
+                        }
                     }
                     .disabled(!canAdd)
                     .accessibilityIdentifier("add-transaction-confirm")
