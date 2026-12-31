@@ -41,3 +41,9 @@
 **Root cause:** `TransactionViewModel.load()` refreshed `accounts` but kept `selectedAccount` pointing at the deleted account, so `filteredTransactions` matched nothing.
 **Fix:** `load()` clears `selectedAccount` when it is no longer among the fetched accounts (identity check, as in `ImportViewModel.load()`).
 **Search terms:** Transactions filter, account picker, selectedAccount, deleted account, empty list, No Transactions, stale selection
+
+## 2026-12-31 — Deleting an account with transactions crashed the app
+**Symptom:** Swipe-deleting any account that had transactions crashed the app (EXC_BREAKPOINT in the `Transaction.type` getter), on demo data and on user-created data. An open transaction detail crashed the same way when its account was deleted on another tab.
+**Root cause:** The account's cascade delete removed its transactions, but the kept-alive Dashboard and Transactions list rows (and a pushed `TransactionDetailView`) still held them and redrew; a persisted property read on a deleted-and-saved model traps. Reloading the view models did not help: each row observes its own model and redraws before the list drops it.
+**Fix:** `Transaction.isRemovedFromStore` (`modelContext == nil`; `isDeleted` is false again after save) checked first in `TransactionRow` (draws nothing) and `TransactionDetailView` ("Transaction Deleted" empty state).
+**Search terms:** EXC_BREAKPOINT, SIGTRAP, Transaction.type getter, cascade delete, deleted model, modelContext nil, isDeleted, TransactionRow, TransactionDetailView, account delete crash
