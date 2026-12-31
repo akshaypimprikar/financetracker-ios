@@ -1087,3 +1087,15 @@
 **Rule violated:** no formal rule, caught in review
 **File:** FinanceTracker/Views/Import/ImportSheet.swift:354
 **Caught by:** this review (Round 1)
+
+## 2026-12-31 — PR#238 — Row guard alone left removed transactions in view-model lists
+**What was wrong:** The first crash fix only guarded `TransactionRow` with `isRemovedFromStore`. `TransactionViewModel` and `DashboardViewModel` still held the cascade-deleted transactions until their next `load()`, so the list showed blank, tappable, swipeable rows (onDelete on a removed model), and any re-diff of the stale array would read `tx.id` on a removed model and trap.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/Views/Transactions/TransactionRow.swift:8` (fixed by `AccountViewModel.onAccountDeleted` reloading the other view models, `FinanceTracker/ContentView.swift`)
+**Caught by:** code-review pass
+
+## 2026-12-31 — PR#238 — Reload callback skipped when the re-fetch after a saved delete throws
+**What was wrong:** `AccountViewModel.delete` called `onAccountDeleted?()` after `accounts = try accountRepo.fetchAll()`, but `accountRepo.delete` had already saved the cascade delete; a throwing re-fetch skipped the reload and left other view models holding removed transactions.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/ViewModels/AccountViewModel.swift:74` (now `defer { onAccountDeleted?() }` right after the delete)
+**Caught by:** code-review pass
