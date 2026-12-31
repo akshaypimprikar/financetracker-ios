@@ -1099,3 +1099,15 @@
 **Rule violated:** no formal rule, caught before this review
 **File:** `FinanceTracker/ViewModels/AccountViewModel.swift:74` (now `defer { onAccountDeleted?() }` right after the delete)
 **Caught by:** code-review pass
+
+## 2026-12-31 — PR#239 — File picker showed "couldn't be read" for a cancel and for unscoped readable files
+**What was wrong:** `ImportSheet`'s `fileImporter` handler sent every `.failure` (a `CocoaError.userCancelled` too) and every `startAccessingSecurityScopedResource() == false` to `markFileUnreadable()`, so a cancel or a file that reads without a scope showed the error alert and imported nothing.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/Views/Import/ImportSheet.swift:38` (cancel ignored, read tried either way, stop only after a successful start)
+**Caught by:** code-review pass
+
+## 2026-12-31 — PR#239 — UI test checked the alert was gone right after tapping Cancel
+**What was wrong:** `testAccountDeleteAsksFirstAndCancelKeepsIt` asserted `XCTAssertFalse(alert.exists)` straight after the Cancel tap, racing the dismissal animation.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTrackerUITests/UITestAccountFlowTests.swift:92` (now `waitForNonExistence`)
+**Caught by:** code-review pass
