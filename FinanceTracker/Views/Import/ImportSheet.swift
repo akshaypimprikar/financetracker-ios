@@ -36,15 +36,20 @@ struct ImportSheet: View {
             isPresented: $isPickingFile,
             allowedContentTypes: [.commaSeparatedText, .plainText]
         ) { result in
-            guard case .success(let url) = result, url.startAccessingSecurityScopedResource() else {
-                viewModel.markFileUnreadable()
+            switch result {
+            case .failure(let error as CocoaError) where error.code == .userCancelled:
                 return
-            }
-            defer { url.stopAccessingSecurityScopedResource() }
-            do {
-                viewModel.loadCSV(try String(contentsOf: url, encoding: .utf8))
-            } catch {
+            case .failure:
                 viewModel.markFileUnreadable()
+            case .success(let url):
+                // A file outside the app's sandbox needs security-scoped access; one inside reads without it.
+                let isScoped = url.startAccessingSecurityScopedResource()
+                defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    viewModel.loadCSV(try String(contentsOf: url, encoding: .utf8))
+                } catch {
+                    viewModel.markFileUnreadable()
+                }
             }
         }
         .onAppear {
