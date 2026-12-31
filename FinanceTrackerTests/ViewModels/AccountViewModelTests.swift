@@ -132,8 +132,11 @@ struct AccountViewModelTests {
         var calls = 0
         vm.onAccountDeleted = { calls += 1 }
 
-        #expect(throws: (any Error).self) { try vm.delete(checking) }
+        // The delete is saved, so it isn't reported as failed: the row goes and the message says the list is stale.
+        try vm.delete(checking)
         #expect(calls == 1)
+        #expect(vm.accounts.isEmpty)
+        #expect(vm.errorMessage == "Your change was saved, but this screen couldn't be refreshed. Switch tabs to see it.")
     }
 
     @Test func runningBalanceDataReturnsEmptyWhenNoTransactions() throws {

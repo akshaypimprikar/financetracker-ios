@@ -115,7 +115,7 @@ struct DeleteRequestTests {
 
         #expect(request.title == "Delete “Food”?")
         #expect(request.message
-                == "Its budgets will be deleted, and its transactions will become uncategorized.")
+                == "Its budgets will be deleted, and its transactions will become uncategorized. This can't be undone.")
         request.perform()
         #expect(vm.categories.isEmpty)
     }
