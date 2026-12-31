@@ -95,6 +95,13 @@ private struct BudgetProgressCard: View {
     let currency: String
 
     var body: some View {
+        // A card SwiftUI keeps alive can redraw after a category delete takes its budget.
+        if !budget.isRemovedFromStore {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.compact) {
             HStack {
                 Text(budget.category.name)

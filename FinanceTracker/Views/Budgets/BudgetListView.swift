@@ -73,6 +73,13 @@ private struct BudgetRow: View {
     let currency: String
 
     var body: some View {
+        // A row SwiftUI keeps alive can redraw after a category delete takes its budget.
+        if !budget.isRemovedFromStore {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.rowSpacing) {
             HStack {
                 Label(budget.category.name, systemImage: budget.category.icon)
