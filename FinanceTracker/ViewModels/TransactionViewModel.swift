@@ -81,7 +81,7 @@ final class TransactionViewModel: ShowsErrors {
             type: type, account: account, toAccount: toAccount, category: category
         )
         try transactionRepo.save(tx)
-        transactions = try transactionRepo.fetchAll()
+        refreshAfterSave { transactions = try transactionRepo.fetchAll() }
     }
 
     func deleteRequest(for transaction: Transaction) -> DeleteRequest {
@@ -94,6 +94,8 @@ final class TransactionViewModel: ShowsErrors {
 
     func delete(_ transaction: Transaction) throws {
         try transactionRepo.delete(transaction)
-        transactions = try transactionRepo.fetchAll()
+        if !refreshAfterSave({ transactions = try transactionRepo.fetchAll() }) {
+            transactions.removeAll { $0 === transaction }
+        }
     }
 }

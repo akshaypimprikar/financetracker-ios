@@ -6,6 +6,8 @@ final class BudgetViewModel: ShowsErrors {
     private(set) var budgets: [(Budget, BudgetProgress)] = []
     private(set) var categories: [Category] = []
     var errorMessage: String?
+    /// Runs after a delete is saved, so other screens drop the removed budget.
+    @ObservationIgnored var onDeleted: (() -> Void)?
     var selectedMonth: Date = {
         let cal = Calendar.current
         return cal.date(from: cal.dateComponents([.year, .month], from: .now)) ?? .now
@@ -80,7 +82,7 @@ final class BudgetViewModel: ShowsErrors {
         }
         let budget = Budget(monthlyLimit: monthlyLimit, month: month, category: category)
         try budgetRepo.save(budget)
-        try load()
+        refreshAfterSave { try load() }
     }
 
     func deleteRequest(for budget: Budget) -> DeleteRequest {
@@ -93,7 +95,11 @@ final class BudgetViewModel: ShowsErrors {
 
     func delete(_ budget: Budget) throws {
         try budgetRepo.delete(budget)
-        try load()
+        // The delete is saved: the Dashboard must reload even if this screen's re-fetch throws.
+        defer { onDeleted?() }
+        if !refreshAfterSave({ try load() }) {
+            budgets.removeAll { $0.0 === budget }
+        }
     }
 
     private(set) var unbudgetedCategories: [Category] = []

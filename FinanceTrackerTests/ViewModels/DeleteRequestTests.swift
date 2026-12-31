@@ -126,7 +126,7 @@ struct DeleteRequestTests {
         ctx.insert(food)
         let budget = Budget(monthlyLimit: 300, month: .now, category: food)
         let vm = BudgetViewModel(
-            budgetRepo: FailingBudgetRepo(),
+            budgetRepo: DeleteFailsBudgetRepo(),
             transactionRepo: SwiftDataTransactionRepository(context: ctx),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -135,4 +135,13 @@ struct DeleteRequestTests {
 
         #expect(vm.errorMessage == "Couldn't delete the budget.")
     }
+}
+
+/// The delete itself throws, so nothing was saved.
+private struct DeleteFailsBudgetRepo: BudgetRepositoryProtocol {
+    struct DeleteFailed: Error {}
+    func fetchAll(for month: Date) throws -> [Budget] { [] }
+    func fetch(for category: FinanceTracker.Category, in month: Date) throws -> Budget? { nil }
+    func save(_ budget: Budget) throws {}
+    func delete(_ budget: Budget) throws { throw DeleteFailed() }
 }

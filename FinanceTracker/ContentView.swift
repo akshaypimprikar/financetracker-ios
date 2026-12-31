@@ -104,12 +104,15 @@ struct FinanceTrackerTabView: View {
             .tag(4)
         }
         .task {
-            accountVM.onAccountDeleted = { [transactionVM, dashboardVM, budgetVM, importVM] in
+            let reloadAfterDelete = { [transactionVM, dashboardVM, budgetVM, importVM] in
                 try? transactionVM.load()
                 try? dashboardVM.load()
                 try? budgetVM.load()
                 try? importVM.load()
             }
+            accountVM.onAccountDeleted = reloadAfterDelete
+            categoryVM.onDeleted = reloadAfterDelete
+            budgetVM.onDeleted = { [dashboardVM] in try? dashboardVM.load() }
             try? accountVM.load()
             try? transactionVM.load()
             try? dashboardVM.load()

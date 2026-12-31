@@ -15,6 +15,20 @@ extension ShowsErrors {
             errorMessage = message
         }
     }
+
+    /// Runs `refresh` after a change that is already saved. If it throws, says the change was
+    /// saved instead of failing it: an Add reported as failed invites a retry that stores it twice.
+    /// Returns false when the refresh threw.
+    @discardableResult
+    func refreshAfterSave(_ refresh: () throws -> Void) -> Bool {
+        do {
+            try refresh()
+            return true
+        } catch {
+            errorMessage = "Your change was saved, but this screen couldn't be refreshed. Switch tabs to see it."
+            return false
+        }
+    }
 }
 
 /// A delete waiting for the user to confirm with `.deleteConfirmation`. The text is built

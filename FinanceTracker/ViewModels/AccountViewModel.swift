@@ -66,7 +66,7 @@ final class AccountViewModel: ShowsErrors {
                               colorHex: colorHex, icon: icon,
                               openingBalance: openingBalance)
         try accountRepo.save(account)
-        accounts = try accountRepo.fetchAll()
+        refreshAfterSave { accounts = try accountRepo.fetchAll() }
     }
 
     /// Counts only the transactions deleted with the account: a transfer into it
@@ -86,6 +86,9 @@ final class AccountViewModel: ShowsErrors {
         try accountRepo.delete(account)
         // The delete is saved: other view models must reload even if the re-fetch throws.
         defer { onAccountDeleted?() }
-        accounts = try accountRepo.fetchAll()
+        // If the re-fetch fails, drop the deleted row by identity: reading a removed model traps.
+        if !refreshAfterSave({ accounts = try accountRepo.fetchAll() }) {
+            accounts.removeAll { $0 === account }
+        }
     }
 }
