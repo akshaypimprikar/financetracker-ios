@@ -66,6 +66,12 @@ struct AddBudgetSheet: View {
             selectedCategoryID = viewModel.unbudgetedCategories.first?.id
         }
         .sheet(isPresented: $isPresentingAddCategory, onDismiss: {
+            // A category saved but not refreshed reports on categoryVM, which only Settings shows:
+            // show it here instead, now that the category sheet is gone.
+            if let message = categoryVM.errorMessage {
+                errorMessage = message
+                categoryVM.errorMessage = nil
+            }
             do {
                 try viewModel.load()
             } catch {
