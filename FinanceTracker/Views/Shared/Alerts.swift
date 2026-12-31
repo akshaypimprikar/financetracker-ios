@@ -1,6 +1,26 @@
 import SwiftUI
 
 extension View {
+    /// The one way the app shows a failed action. Tapping OK clears `message`.
+    func errorAlert(_ message: Binding<String?>) -> some View {
+        alert(
+            "Something Went Wrong",
+            isPresented: Binding(
+                get: { message.wrappedValue != nil },
+                set: { isPresented in
+                    if !isPresented { message.wrappedValue = nil }
+                }
+            ),
+            presenting: message.wrappedValue
+        ) { _ in
+            Button("OK") { }
+        } message: { text in
+            Text(text)
+        }
+    }
+}
+
+extension View {
     /// The one delete confirmation: shows `request` and runs it only when the user taps Delete.
     func deleteConfirmation(_ request: Binding<DeleteRequest?>) -> some View {
         alert(
