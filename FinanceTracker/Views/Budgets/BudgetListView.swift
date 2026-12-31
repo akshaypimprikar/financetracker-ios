@@ -7,6 +7,7 @@ struct BudgetListView: View {
     @Bindable var categoryVM: CategoryViewModel
     @State private var isPresentingAdd = false
     @State private var loadTask: Task<Void, Never>?
+    @State private var pendingDelete: DeleteRequest?
 
     var body: some View {
         List {
@@ -34,22 +35,12 @@ struct BudgetListView: View {
                     description: Text("Tap + to set a budget for a category")
                 )
             } else {
-                Section("This month") {
-                    ForEach(viewModel.budgets, id: \.0.id) { budget, progress in
-                        NavigationLink {
-                            BudgetDetailView(budget: budget, progress: progress,
-                                             viewModel: viewModel)
-                        } label: {
-                            BudgetRow(budget: budget, progress: progress,
-                                      currency: viewModel.currency)
-                        }
-                    }
-                    .onDelete { indexSet in
-                        for index in indexSet {
-                            viewModel.attempt("Couldn't delete the budget.") {
-                                try viewModel.delete(viewModel.budgets[index].0)
-                            }
-                        }
+                DeletableSection(title: "This month", items: viewModel.budgets, id: \.0.id,
+                                 onDelete: { pendingDelete = viewModel.deleteRequest(for: $0.0) }) { item in
+                    NavigationLink {
+                        BudgetDetailView(budget: item.0, progress: item.1, viewModel: viewModel)
+                    } label: {
+                        BudgetRow(budget: item.0, progress: item.1, currency: viewModel.currency)
                     }
                 }
             }
@@ -66,6 +57,7 @@ struct BudgetListView: View {
         }
         .onAppear { loadBudgets() }
         .onDisappear { loadTask?.cancel() }
+        .deleteConfirmation($pendingDelete)
         .errorAlert($viewModel.errorMessage)
     }
 

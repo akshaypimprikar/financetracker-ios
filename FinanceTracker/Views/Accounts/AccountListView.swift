@@ -3,6 +3,7 @@ import SwiftUI
 struct AccountListView: View {
     @Bindable var viewModel: AccountViewModel
     @State private var isPresentingAdd = false
+    @State private var pendingDelete: DeleteRequest?
 
     private var assets: [Account] {
         viewModel.accounts.filter { !$0.type.isLiability }
@@ -32,44 +33,11 @@ struct AccountListView: View {
                     }
                 }
 
-                if !assets.isEmpty {
-                    Section("Assets") {
-                        ForEach(assets) { account in
-                            NavigationLink {
-                                AccountDetailView(account: account, viewModel: viewModel)
-                            } label: {
-                                AccountRow(account: account,
-                                           balance: viewModel.balance(for: account))
-                            }
-                        }
-                        .onDelete { indexSet in
-                            for index in indexSet {
-                                viewModel.attempt("Couldn't delete the account.") {
-                                    try viewModel.delete(assets[index])
-                                }
-                            }
-                        }
-                    }
+                DeletableSection("Assets", items: assets, onDelete: confirmDelete) { account in
+                    accountLink(account)
                 }
-
-                if !liabilities.isEmpty {
-                    Section("Liabilities") {
-                        ForEach(liabilities) { account in
-                            NavigationLink {
-                                AccountDetailView(account: account, viewModel: viewModel)
-                            } label: {
-                                AccountRow(account: account,
-                                           balance: viewModel.balance(for: account))
-                            }
-                        }
-                        .onDelete { indexSet in
-                            for index in indexSet {
-                                viewModel.attempt("Couldn't delete the account.") {
-                                    try viewModel.delete(liabilities[index])
-                                }
-                            }
-                        }
-                    }
+                DeletableSection("Liabilities", items: liabilities, onDelete: confirmDelete) { account in
+                    accountLink(account)
                 }
             }
         }
@@ -86,7 +54,20 @@ struct AccountListView: View {
         .onAppear {
             viewModel.attempt("Couldn't load your accounts.") { try viewModel.load() }
         }
+        .deleteConfirmation($pendingDelete)
         .errorAlert($viewModel.errorMessage)
+    }
+
+    private func confirmDelete(_ account: Account) {
+        pendingDelete = viewModel.deleteRequest(for: account)
+    }
+
+    private func accountLink(_ account: Account) -> some View {
+        NavigationLink {
+            AccountDetailView(account: account, viewModel: viewModel)
+        } label: {
+            AccountRow(account: account, balance: viewModel.balance(for: account))
+        }
     }
 }
 

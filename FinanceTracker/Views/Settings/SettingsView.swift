@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var categoryVM: CategoryViewModel
     @State private var isPresentingAdd = false
+    @State private var pendingDelete: DeleteRequest?
 
     private var expenseCategories: [Category] {
         categoryVM.categories.filter { $0.type == .expense }
@@ -13,34 +14,11 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            if !expenseCategories.isEmpty {
-                Section("Expense Categories") {
-                    ForEach(expenseCategories) { cat in
-                        Label(cat.name, systemImage: cat.icon)
-                    }
-                    .onDelete { indexSet in
-                        for index in indexSet {
-                            categoryVM.attempt("Couldn't delete the category.") {
-                                try categoryVM.delete(expenseCategories[index])
-                            }
-                        }
-                    }
-                }
+            DeletableSection("Expense Categories", items: expenseCategories, onDelete: confirmDelete) { cat in
+                Label(cat.name, systemImage: cat.icon)
             }
-
-            if !incomeCategories.isEmpty {
-                Section("Income Categories") {
-                    ForEach(incomeCategories) { cat in
-                        Label(cat.name, systemImage: cat.icon)
-                    }
-                    .onDelete { indexSet in
-                        for index in indexSet {
-                            categoryVM.attempt("Couldn't delete the category.") {
-                                try categoryVM.delete(incomeCategories[index])
-                            }
-                        }
-                    }
-                }
+            DeletableSection("Income Categories", items: incomeCategories, onDelete: confirmDelete) { cat in
+                Label(cat.name, systemImage: cat.icon)
             }
 
             if categoryVM.categories.isEmpty {
@@ -64,6 +42,11 @@ struct SettingsView: View {
         .onAppear {
             categoryVM.attempt("Couldn't load your categories.") { try categoryVM.load() }
         }
+        .deleteConfirmation($pendingDelete)
         .errorAlert($categoryVM.errorMessage)
+    }
+
+    private func confirmDelete(_ category: Category) {
+        pendingDelete = categoryVM.deleteRequest(for: category)
     }
 }

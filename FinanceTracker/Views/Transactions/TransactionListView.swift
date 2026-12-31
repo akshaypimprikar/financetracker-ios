@@ -6,6 +6,7 @@ struct TransactionListView: View {
     @Bindable var importVM: ImportViewModel
     @State private var isPresentingAdd = false
     @State private var isPresentingImport = false
+    @State private var pendingDelete: DeleteRequest?
 
     var body: some View {
         List {
@@ -22,19 +23,12 @@ struct TransactionListView: View {
                                       : "No results for \"\(viewModel.searchText)\"")
                 )
             } else {
-                ForEach(viewModel.filteredTransactions) { tx in
+                DeletableSection(nil, items: viewModel.filteredTransactions,
+                                 onDelete: { pendingDelete = viewModel.deleteRequest(for: $0) }) { tx in
                     NavigationLink {
                         TransactionDetailView(transaction: tx)
                     } label: {
                         TransactionRow(transaction: tx)
-                    }
-                }
-                .onDelete { indexSet in
-                    let txs = viewModel.filteredTransactions
-                    for index in indexSet {
-                        viewModel.attempt("Couldn't delete the transaction.") {
-                            try viewModel.delete(txs[index])
-                        }
                     }
                 }
             }
@@ -59,6 +53,7 @@ struct TransactionListView: View {
                 .onDisappear { loadTransactions() }
         }
         .onAppear { loadTransactions() }
+        .deleteConfirmation($pendingDelete)
         .errorAlert($viewModel.errorMessage)
     }
 

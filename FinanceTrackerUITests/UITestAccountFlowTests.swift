@@ -130,7 +130,8 @@ final class UITestAccountFlowTests: UITestBase {
         XCTAssertTrue(row.waitForExistence(timeout: timeout))
         row.swipeLeft()
         app.buttons["Delete"].tap()
-        let confirm = app.alerts.buttons["confirm-delete-button"]
+        // iOS 26 reports an alert button nested in a button with the same identifier.
+        let confirm = app.alerts.buttons["confirm-delete-button"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: timeout))
         confirm.tap()
         XCTAssertTrue(app.staticTexts["No Accounts Yet"].waitForExistence(timeout: timeout))

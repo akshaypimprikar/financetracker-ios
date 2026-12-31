@@ -84,6 +84,14 @@ final class TransactionViewModel: ShowsErrors {
         transactions = try transactionRepo.fetchAll()
     }
 
+    func deleteRequest(for transaction: Transaction) -> DeleteRequest {
+        DeleteRequest(
+            title: "Delete “\(transaction.payee)”?",
+            message: "This can't be undone.",
+            perform: { [self] in attempt("Couldn't delete the transaction.") { try delete(transaction) } }
+        )
+    }
+
     func delete(_ transaction: Transaction) throws {
         try transactionRepo.delete(transaction)
         transactions = try transactionRepo.fetchAll()

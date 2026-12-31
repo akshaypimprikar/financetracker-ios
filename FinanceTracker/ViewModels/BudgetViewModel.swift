@@ -83,6 +83,14 @@ final class BudgetViewModel: ShowsErrors {
         try load()
     }
 
+    func deleteRequest(for budget: Budget) -> DeleteRequest {
+        DeleteRequest(
+            title: "Delete the \(budget.category.name) budget?",
+            message: "Your transactions stay as they are.",
+            perform: { [self] in attempt("Couldn't delete the budget.") { try delete(budget) } }
+        )
+    }
+
     func delete(_ budget: Budget) throws {
         try budgetRepo.delete(budget)
         try load()

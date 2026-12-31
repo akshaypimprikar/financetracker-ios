@@ -69,6 +69,19 @@ final class AccountViewModel: ShowsErrors {
         accounts = try accountRepo.fetchAll()
     }
 
+    /// Counts only the transactions deleted with the account: a transfer into it
+    /// belongs to the other account and stays.
+    func deleteRequest(for account: Account) -> DeleteRequest {
+        let count = account.transactions.count
+        return DeleteRequest(
+            title: "Delete “\(account.name)”?",
+            message: count == 0
+                ? "This can't be undone."
+                : "Its \(count) \(count == 1 ? "transaction" : "transactions") will be deleted too. This can't be undone.",
+            perform: { [self] in attempt("Couldn't delete the account.") { try delete(account) } }
+        )
+    }
+
     func delete(_ account: Account) throws {
         try accountRepo.delete(account)
         // The delete is saved: other view models must reload even if the re-fetch throws.

@@ -22,6 +22,15 @@ final class CategoryViewModel: ShowsErrors {
         try load()
     }
 
+    /// Deleting a category cascades to its budgets and clears it from its transactions.
+    func deleteRequest(for category: Category) -> DeleteRequest {
+        DeleteRequest(
+            title: "Delete “\(category.name)”?",
+            message: "Its budgets will be deleted, and its transactions will become uncategorized.",
+            perform: { [self] in attempt("Couldn't delete the category.") { try delete(category) } }
+        )
+    }
+
     func delete(_ category: Category) throws {
         try categoryRepo.delete(category)
         try load()
