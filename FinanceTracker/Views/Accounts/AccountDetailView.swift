@@ -78,13 +78,6 @@ struct AccountDetailView: View {
             }
         }
         .navigationTitle(account.name)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Archive") {
-                    try? viewModel.archive(account)
-                }
-            }
-        }
         .onAppear {
             transactions = viewModel.transactions(for: account).sorted { $0.date > $1.date }
             balanceData = viewModel.runningBalanceData(for: account)

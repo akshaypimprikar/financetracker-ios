@@ -5,10 +5,10 @@ struct AccountListView: View {
     @State private var isPresentingAdd = false
 
     private var assets: [Account] {
-        viewModel.accounts.filter { !$0.type.isLiability && !$0.isArchived }
+        viewModel.accounts.filter { !$0.type.isLiability }
     }
     private var liabilities: [Account] {
-        viewModel.accounts.filter { $0.type.isLiability && !$0.isArchived }
+        viewModel.accounts.filter { $0.type.isLiability }
     }
 
     var body: some View {

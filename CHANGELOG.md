@@ -6,6 +6,9 @@ All notable changes to FinanceTracker are documented here.
 
 ## [Unreleased]
 
+### Removed
+- **Archive.** An archived account disappeared with no way to bring it back. Delete is the one way to remove an account now. Accounts archived by an earlier version show up again on the Accounts tab and count in net worth.
+
 ### Fixed
 - **Deleting an account that had received a transfer could crash the app.** The transfer kept a link to the deleted account, and any screen that read the link crashed. The link is now cleared and the transfer stays in the source account. Links left by earlier deletes are cleared when the app opens.
 - **Dashboard net worth ignored incoming transfers.** Moving $400 between two accounts lowered it by $400. It now matches the Accounts tab.

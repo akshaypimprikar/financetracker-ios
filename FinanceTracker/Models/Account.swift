@@ -35,6 +35,7 @@ final class Account {
     var currency: String
     var colorHex: String
     var icon: String
+    /// Unused since Archive was removed; kept so `SchemaV1` stays the same for existing stores.
     var isArchived: Bool
     var openingBalance: Decimal
     @Relationship(deleteRule: .cascade, inverse: \Transaction.account)

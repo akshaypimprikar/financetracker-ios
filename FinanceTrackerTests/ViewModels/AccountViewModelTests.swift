@@ -200,7 +200,6 @@ private final class FetchFailsAfterDeleteAccountRepository: AccountRepositoryPro
         if deleted { throw FetchFailed() }
         return try base.fetchAll()
     }
-    func fetchAllActive() throws -> [Account] { try base.fetchAllActive() }
     func fetch(id: UUID) throws -> Account? { try base.fetch(id: id) }
     func save(_ account: Account) throws { try base.save(account) }
     func delete(_ account: Account) throws {

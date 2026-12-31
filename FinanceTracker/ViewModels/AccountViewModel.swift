@@ -10,7 +10,7 @@ final class AccountViewModel {
     @ObservationIgnored var onAccountDeleted: (() -> Void)?
 
     var currency: String {
-        accounts.first(where: { !$0.isArchived })?.currency ?? "USD"
+        accounts.first?.currency ?? "USD"
     }
 
     private let accountRepo: any AccountRepositoryProtocol
@@ -72,12 +72,6 @@ final class AccountViewModel {
         try accountRepo.delete(account)
         // The delete is saved: other view models must reload even if the re-fetch throws.
         defer { onAccountDeleted?() }
-        accounts = try accountRepo.fetchAll()
-    }
-
-    func archive(_ account: Account) throws {
-        account.isArchived = true
-        try accountRepo.save(account)
         accounts = try accountRepo.fetchAll()
     }
 }
