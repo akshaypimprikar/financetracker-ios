@@ -35,3 +35,9 @@
 **Root cause:** `CSVImportService.parse` dropped the amount's sign and its CR/DR suffix, and `TransactionImportActor` created every row as `.debit`.
 **Fix:** `ParsedTransaction.type` comes from the sign and `ColumnMapping.spendingSign` (a picker preselected by `guessSpendingSign`: Negative for a non-card account, the sign most rows use for a credit card; a majority vote alone reversed deposit-heavy savings files, caught in PR #237's code-review); a CR/DR suffix decides the type by itself. `importHash` is unchanged, so earlier imports keep their type.
 **Search terms:** CSV import, sign, negative amount, income as expense, credit, debit, CR DR suffix, spending sign, TransactionImportActor, .debit hard-coded
+
+## 2026-12-30 — Transactions list empty after deleting the filtered account
+**Symptom:** With the Transactions tab filtered to one account, deleting that account on the Accounts tab left the Transactions list empty ("No Transactions") until the filter was changed by hand.
+**Root cause:** `TransactionViewModel.load()` refreshed `accounts` but kept `selectedAccount` pointing at the deleted account, so `filteredTransactions` matched nothing.
+**Fix:** `load()` clears `selectedAccount` when it is no longer among the fetched accounts (identity check, as in `ImportViewModel.load()`).
+**Search terms:** Transactions filter, account picker, selectedAccount, deleted account, empty list, No Transactions, stale selection
