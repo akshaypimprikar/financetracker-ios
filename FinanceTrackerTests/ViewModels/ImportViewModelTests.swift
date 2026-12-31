@@ -981,4 +981,126 @@ struct ImportViewModelTests {
         // importGeneration mechanism guards against for startImport() elsewhere.
         #expect(vm.suggestions.isEmpty)
     }
+
+    // MARK: Spending or income
+
+    private func makeSignViewModel(
+        suggester: any CategorySuggesting = FakeCategorySuggesting(),
+        accountType: AccountType? = nil
+    ) throws -> ImportViewModel {
+        let ctx = ModelContext(try makeContainer())
+        let vm = ImportViewModel(
+            accountRepo: SwiftDataAccountRepository(context: ctx),
+            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
+            importWriter: FakeTransactionImportWriting(),
+            categoryRepo: SwiftDataCategoryRepository(context: ctx),
+            categorySuggester: suggester
+        )
+        vm.selectedAccount = accountType.map { Account(name: "Import target", type: $0) }
+        return vm
+    }
+
+    /// The preview shows 5 rows, but a card's guess has to see past an opening run of payments.
+    @Test func spendingSignGuessReadsMoreThanThePreviewRows() throws {
+        let vm = try makeSignViewModel(accountType: .creditCard)
+        let payments = (1...6).map { "2026-05-0\($0),-100.00,Payment" }
+        let charges = (10...19).map { "2026-05-\($0),5.00,Cafe" }
+
+        vm.loadCSV((["date,amount,payee"] + payments + charges).joined(separator: "\n"))
+
+        #expect(vm.csvSampleRows.count == 5)
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .positive)
+    }
+
+    /// A savings file with more deposits than withdrawals must not be guessed as "spending is positive".
+    @Test func spendingSignGuessFollowsTheSelectedAccount() throws {
+        let vm = try makeSignViewModel(accountType: .savings)
+        vm.loadCSV("2026-05-01,100.00,Deposit\n2026-05-02,100.00,Deposit\n2026-05-03,-40.00,Withdrawal")
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
+
+        vm.selectedAccount = Account(name: "Card", type: .creditCard)
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .positive)
+
+        vm.selectedAccount = nil
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
+    }
+
+    @Test func spendingSignGuessFollowsTheLoadedFile() throws {
+        let vm = try makeSignViewModel(accountType: .creditCard)
+        vm.loadCSV("2026-05-01,-5.00,Cafe")
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .negative)
+
+        vm.loadCSV("2026-05-01,5.00,Cafe")
+        #expect(vm.guessedSpendingSign(amountIndex: 1) == .positive)
+    }
+
+    /// The picker follows the guess until the user picks a value; after that, changing the account or the
+    /// amount column must not silently switch it back (a card's charges would be saved as income).
+    @Test func aSpendingSignPickedByHandSurvivesAccountAndColumnChanges() throws {
+        let vm = try makeSignViewModel(accountType: .creditCard)
+        vm.loadCSV("2026-05-01,5.00,Cafe\n2026-05-02,7.00,Cafe")
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .positive)
+
+        vm.chooseSpendingSign(.negative)
+        vm.selectedAccount = Account(name: "Other card", type: .creditCard)
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        vm.refreshSpendingSignGuess(amountIndex: 0)
+        #expect(vm.spendingSign == .negative)
+
+        // A new file is a new question: the guess applies again.
+        vm.loadCSV("2026-05-01,5.00,Cafe")
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .positive)
+    }
+
+    /// The import sheet's view model outlives a visit to the Accounts tab; a deleted account must not stay selected.
+    @Test func loadDropsASelectedAccountThatWasDeleted() throws {
+        let ctx = ModelContext(try makeContainer())
+        let repo = SwiftDataAccountRepository(context: ctx)
+        let kept = Account(name: "Kept", type: .checking)
+        let deleted = Account(name: "Deleted", type: .creditCard)
+        try repo.save(kept)
+        try repo.save(deleted)
+        let vm = ImportViewModel(
+            accountRepo: repo,
+            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
+            importWriter: FakeTransactionImportWriting(),
+            categoryRepo: SwiftDataCategoryRepository(context: ctx),
+            categorySuggester: FakeCategorySuggesting()
+        )
+        try vm.load()
+        vm.selectedAccount = deleted
+
+        try repo.delete(deleted)
+        try vm.load()
+
+        #expect(vm.selectedAccount === kept)
+    }
+
+    @Test func theSpendingSignGuessFollowsTheAccountUntilPickedByHand() throws {
+        let vm = try makeSignViewModel(accountType: .savings)
+        vm.loadCSV("2026-05-01,5.00,Deposit\n2026-05-02,7.00,Deposit")
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .negative)
+
+        vm.selectedAccount = Account(name: "Card", type: .creditCard)
+        vm.refreshSpendingSignGuess(amountIndex: 1)
+        #expect(vm.spendingSign == .positive)
+    }
+
+    /// Suggestions and the category chips are for spending, so income rows stay out of both.
+    @Test func incomeRowsAreNotSuggestedOrGivenASpendingCategory() async throws {
+        let suggester = FakeCategorySuggesting()
+        let vm = try makeSignViewModel(suggester: suggester)
+        vm.loadCSV("date,amount,payee\n2026-05-01,2500.00,Payroll\n2026-05-02,-40.00,Store\n2026-05-03,15.00,Store")
+        try await vm.applyMapping(ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true, spendingSign: .negative))
+
+        await vm.loadSuggestions()
+        #expect(suggester.suggestCallCount == 1)   // "Store", not "Payroll"
+
+        let categoryID = UUID()
+        vm.setCategory(categoryID: categoryID, forPayee: "Store")
+        #expect(vm.pendingTransactions.map(\.categoryID) == [nil, categoryID, nil])
+    }
 }

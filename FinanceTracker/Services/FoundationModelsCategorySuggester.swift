@@ -43,7 +43,7 @@ struct FoundationModelsCategorySuggester: CategorySuggesting {
             return nil
         }
 
-        // CSV import always creates .debit transactions (see TransactionImportActor) —
+        // Only spending rows of a CSV import get suggestions (see ImportViewModel.loadSuggestions) —
         // matching is scoped to .expense so an Income category sharing a suggested name
         // (e.g. "Interest") can never be attached to an imported expense transaction.
         let matchedCategoryID = candidates.first(where: {

@@ -110,4 +110,23 @@ struct TransactionImportActorTests {
         #expect(saved.count == 1)
         #expect(saved[0].category == nil)   // fails safe, not a hard failure
     }
+
+    @Test func saveKeepsEachRowsTypeSoIncomeRaisesTheBalance() async throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        let account = Account(name: "Checking", type: .checking)
+        ctx.insert(account)
+        try ctx.save()
+        let csv = "date,amount,payee\n2026-12-01,2500.00,Payroll\n2026-12-02,-40.00,Grocer"
+        let rows = try CSVImportService().parse(
+            csv: csv,
+            mapping: ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true, spendingSign: .negative)
+        )
+
+        try await TransactionImportActor(modelContainer: container).save(chunk: rows, accountID: account.id)
+
+        let saved = try ModelContext(container).fetch(FetchDescriptor<Transaction>(sortBy: [SortDescriptor(\.date)]))
+        #expect(saved.map(\.type) == [.credit, .debit])
+        #expect(BalanceService().balance(for: account, transactions: saved) == 2460)
+    }
 }

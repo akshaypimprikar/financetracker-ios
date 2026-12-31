@@ -27,6 +27,11 @@ final class ImportViewModel {
     private(set) var step: ImportStep = .filePicker
     private(set) var rawCSVText: String = ""
     private(set) var csvSampleRows: [[String]] = []
+    /// More rows than the preview shows, for `guessedSpendingSign`: on a card statement the first few can all be payments.
+    private var signSampleRows: [[String]] = []
+    /// The "Spending is shown as" picker's value: the guess until the user picks one.
+    private(set) var spendingSign: SpendingSign = .negative
+    private var spendingSignPickedByUser = false
     private(set) var pendingTransactions: [ParsedTransaction] = []
     private(set) var skippedCount: Int = 0
     private(set) var accounts: [Account] = []
@@ -73,6 +78,8 @@ final class ImportViewModel {
     /// and throws `CancellationError`, which tells the caller not to run its success path.
     private var mappingGeneration = 0
     private static let previewCharacterLimit = 64 * 1024
+    private static let previewRowLimit = 5
+    private static let signSampleRowLimit = 200
 
     init(
         accountRepo: any AccountRepositoryProtocol,
@@ -94,6 +101,8 @@ final class ImportViewModel {
 
     func load() throws {
         accounts = try accountRepo.fetchAll()
+        // An account deleted since the last load must not stay selected: reading a deleted model traps.
+        if let selected = selectedAccount, !accounts.contains(where: { $0 === selected }) { selectedAccount = nil }
         if selectedAccount == nil { selectedAccount = accounts.first }
         categories = try categoryRepo.fetchAll()
     }
@@ -103,8 +112,34 @@ final class ImportViewModel {
         rawCSVText = text
         // The preview reads only the start of the file, so an unclosed quote can't make it scan
         // the whole file on the main actor.
-        csvSampleRows = CSVImportService.rows(from: String(text.prefix(Self.previewCharacterLimit)), limit: 5)
+        signSampleRows = CSVImportService.rows(
+            from: String(text.prefix(Self.previewCharacterLimit)),
+            limit: Self.signSampleRowLimit
+        )
+        csvSampleRows = Array(signSampleRows.prefix(Self.previewRowLimit))
+        spendingSignPickedByUser = false
         step = .columnMapping
+    }
+
+    /// The preselected value for the "Spending is shown as" picker, for the selected account.
+    func guessedSpendingSign(amountIndex: Int) -> SpendingSign {
+        CSVImportService.guessSpendingSign(
+            rows: signSampleRows,
+            amountIndex: amountIndex,
+            isLiability: selectedAccount?.type.isLiability ?? false
+        )
+    }
+
+    /// Sets the picker to the guess, unless the user already picked a value for this file: changing the
+    /// account or the amount column must not silently switch their choice back.
+    func refreshSpendingSignGuess(amountIndex: Int) {
+        guard !spendingSignPickedByUser else { return }
+        spendingSign = guessedSpendingSign(amountIndex: amountIndex)
+    }
+
+    func chooseSpendingSign(_ sign: SpendingSign) {
+        spendingSign = sign
+        spendingSignPickedByUser = true
     }
 
     func applyMapping(_ mapping: ColumnMapping) async throws {
@@ -152,14 +187,13 @@ final class ImportViewModel {
         // same stale-task guard startImport() uses, needed here because this call
         // isn't wrapped in a tracked/cancellable Task the way startImport()'s is.
         let generation = importGeneration
-        // CSV import always creates .debit transactions (see TransactionImportActor) —
-        // an Income category is never a valid suggestion for an imported row, so it's
-        // excluded from the candidate list rather than relying solely on the type-scoped
+        // Only spending rows get suggestions (`uniquePayees` below), so an Income category
+        // is never a valid one: it's excluded from the candidate list rather than relying solely on the type-scoped
         // match check downstream to keep it from being wrongly attached.
         let candidates = categories
             .filter { $0.type == .expense }
             .map { CategoryCandidate(id: $0.id, name: $0.name, type: $0.type) }
-        let uniquePayees = Set(pendingTransactions.map(\.payee))
+        let uniquePayees = Set(pendingTransactions.filter { $0.type == .debit }.map(\.payee))
         for payee in uniquePayees {
             if let result = await categorySuggester.suggestCategory(payee: payee, candidates: candidates) {
                 guard generation == importGeneration else { return }
@@ -168,8 +202,10 @@ final class ImportViewModel {
         }
     }
 
+    /// Spending rows only: the chips offer spending categories, and a payee can also have a refund row.
     func setCategory(categoryID: UUID, forPayee payee: String) {
-        for index in pendingTransactions.indices where pendingTransactions[index].payee == payee {
+        for index in pendingTransactions.indices
+        where pendingTransactions[index].payee == payee && pendingTransactions[index].type == .debit {
             pendingTransactions[index].categoryID = categoryID
         }
     }
@@ -330,6 +366,8 @@ final class ImportViewModel {
         step = .filePicker
         rawCSVText = ""
         csvSampleRows = []
+        signSampleRows = []
+        spendingSignPickedByUser = false
         clearCurrentAttempt()
         importFailure = nil
     }

@@ -1069,3 +1069,21 @@
 **Rule violated:** no formal rule, caught in review
 **File:** FinanceTracker/Services/AmountInput.swift:15
 **Caught by:** this review (Round 1)
+
+## 2026-12-30 — PR#237 — The CSV sign guess reversed every row of a deposit-heavy bank file
+**What was wrong:** `CSVImportService.guessSpendingSign` took the sign most rows use as spending for every account, so a savings or payroll file with more deposits than withdrawals preselected "Positive" and imported deposits as spending and withdrawals as income
+**Rule violated:** no formal rule, caught before this review
+**File:** FinanceTracker/Services/CSVImportService.swift:70
+**Caught by:** code-review pass (medium, at ee17e43)
+
+## 2026-12-30 — PR#237 — A hand-picked spending sign was silently replaced by the guess
+**What was wrong:** both `.onChange` handlers in `ImportSheet` (amount column, account) reassigned the "Spending is shown as" value from the guess even after the user had picked one, so a card file set to Negative by hand could flip back to Positive and save every charge as income
+**Rule violated:** no formal rule, caught before this review
+**File:** FinanceTracker/Views/Import/ImportSheet.swift:318
+**Caught by:** code-review pass (medium, at 66d25d7)
+
+## 2026-12-30 — PR#237 — Preview rows keyed on importHash after rows sharing a hash could differ in type
+**What was wrong:** the import preview's `ForEach` used `importHash` as the row ID; the hash ignores the sign, so a same-day purchase and refund with the same payee and amount in one file shared an ID while showing different types, and SwiftUI could draw the wrong color or chip
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Import/ImportSheet.swift:354
+**Caught by:** this review (Round 1)

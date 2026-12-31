@@ -8,6 +8,13 @@ struct ParsedTransaction: Sendable {
     let payee: String
     let importHash: String
     var categoryID: UUID? = nil   // mutable, defaulted; never affects importHash
+    var type: TransactionType = .debit   // never affects importHash either
+}
+
+/// How a file marks spending. Bank account exports mostly show it as negative; some card exports
+/// show charges as positive and payments as negative.
+nonisolated enum SpendingSign: CaseIterable {
+    case negative, positive
 }
 
 nonisolated struct ColumnMapping {
@@ -15,6 +22,8 @@ nonisolated struct ColumnMapping {
     let amountIndex: Int
     let payeeIndex: Int
     let hasHeader: Bool
+    /// The default keeps an amount without a sign as spending.
+    var spendingSign: SpendingSign = .positive
 }
 
 nonisolated struct CSVImportService {
@@ -39,17 +48,33 @@ nonisolated struct CSVImportService {
             fallback: delimiter == ";" ? "," : "."
         )
 
-        // Amounts are stored unsigned, so the sign is dropped.
+        // Amounts are stored unsigned; the sign only decides the type.
         return dated.compactMap { date, columns -> ParsedTransaction? in
-            guard let amount = Self.parseAmount(columns[mapping.amountIndex], decimalSeparator: decimalSeparator) else { return nil }
+            let rawAmount = columns[mapping.amountIndex]
+            guard let amount = Self.parseAmount(rawAmount, decimalSeparator: decimalSeparator),
+                  let direction = Self.amountParts(rawAmount) else { return nil }
             let payee = columns[mapping.payeeIndex]
             return ParsedTransaction(
                 date: date,
                 amount: amount,
                 payee: payee,
-                importHash: Self.importHash(date: date, amount: amount, payee: payee)
+                importHash: Self.importHash(date: date, amount: amount, payee: payee),
+                type: direction.type(spendingSign: mapping.spendingSign)
             )
         }
+    }
+
+    /// Bank account exports show spending as negative, and a savings or payroll file can hold more
+    /// deposits than withdrawals, so only a card (`isLiability`) reads the file. For a card it is the sign
+    /// most rows use, since a card statement holds more charges than payments. Rows with a CR/DR suffix
+    /// don't depend on the sign, zero has no direction and a header isn't an amount, so none of them
+    /// count. A tie means `.negative`, the more common convention.
+    static func guessSpendingSign(rows: [[String]], amountIndex: Int, isLiability: Bool) -> SpendingSign {
+        guard isLiability else { return .negative }
+        let votes = rows.compactMap { $0.indices.contains(amountIndex) ? amountParts($0[amountIndex]) : nil }
+            .filter { $0.suffixType == nil && $0.number.contains { $0.isNumber && $0 != "0" } }
+        let negatives = votes.filter(\.isNegative).count
+        return votes.count - negatives > negatives ? .positive : .negative
     }
 
     /// `parse` off the caller's actor, so a large file doesn't block the UI.
@@ -188,7 +213,7 @@ nonisolated struct CSVImportService {
     /// The decimal separator one amount implies by itself, or nil when it can't tell:
     /// "1,234" or "1.234" (one separator, 3 digits after, a 1-3 digit integer part other than 0) could be either.
     private static func separatorHint(_ raw: String) -> Character? {
-        guard let number = amountNumber(raw)?.filter({ $0 == "." || $0 == "," || $0.isNumber }) else { return nil }
+        guard let number = amountParts(raw)?.number.filter({ $0 == "." || $0 == "," || $0.isNumber }) else { return nil }
         switch (number.lastIndex(of: "."), number.lastIndex(of: ",")) {
         case let (dot?, comma?):
             return dot > comma ? "." : ","
@@ -230,25 +255,45 @@ nonisolated struct CSVImportService {
         /\s*/
         Optionally { currencyMarker }
         /\s*/
-        Optionally { /CR|DR/.ignoresCase() }
+        Capture { Optionally { /CR|DR/.ignoresCase() } }
         /\s*/
+    }
+
+    private struct AmountParts {
+        let number: String
+        let isNegative: Bool
+        /// Set by a "CR"/"DR" suffix, which says the type outright.
+        let suffixType: TransactionType?
+
+        func type(spendingSign: SpendingSign) -> TransactionType {
+            if let suffixType { return suffixType }
+            switch spendingSign {
+            case .negative: return isNegative ? .debit : .credit
+            case .positive: return isNegative ? .credit : .debit
+            }
+        }
     }
 
     /// The number left after removing what bank exports put around it: a currency marker
     /// ("$4.25", "12,50 €", "USD 3.00"), a leading or trailing sign ("12.50-"), but not both signs,
-    /// and a credit/debit suffix ("12.50 CR", "12.50 DR"; amounts are stored unsigned, so it is dropped
-    /// like the sign). Nil if anything else is left.
-    private static func amountNumber(_ raw: String) -> String? {
+    /// and a credit/debit suffix ("12.50 CR", "12.50 DR"). The sign and suffix are returned beside the
+    /// number, because amounts are stored unsigned. Nil if anything else is left.
+    private static func amountParts(_ raw: String) -> AmountParts? {
         guard let match = raw.wholeMatch(of: amountPattern) else { return nil }
-        let (_, leading, number, trailing) = match.output
+        let (_, leading, number, trailing, suffix) = match.output
         guard leading.isEmpty || trailing.isEmpty else { return nil }
-        return String(number)
+        let suffixType: TransactionType? = switch suffix.uppercased() {
+        case "CR": .credit
+        case "DR": .debit
+        default: nil
+        }
+        return AmountParts(number: String(number), isNegative: leading == "-" || trailing == "-", suffixType: suffixType)
     }
 
     /// Parses the whole amount or returns nil, never a valid prefix (`Decimal(string:)` turned "12,50" into 12).
     /// Spaces and apostrophes between digits count as grouping ("1 234,56", "1'234.50"). The result is unsigned.
     private static func parseAmount(_ raw: String, decimalSeparator: Character) -> Decimal? {
-        guard let number = amountNumber(raw) else { return nil }
+        guard let number = amountParts(raw)?.number else { return nil }
         let grouping: Character = decimalSeparator == "," ? "." : ","
         let text = String(number.map { " '\u{2019}\u{00A0}\u{2009}\u{202F}".contains($0) ? grouping : $0 })
         let parts = text.split(separator: decimalSeparator, omittingEmptySubsequences: false)

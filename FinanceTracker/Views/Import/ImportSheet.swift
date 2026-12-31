@@ -100,6 +100,7 @@ struct ImportSheet: View {
     }
 
     private func chipState(for tx: ParsedTransaction) -> ChipState? {
+        guard tx.type == .debit else { return nil }
         if let categoryID = tx.categoryID,
            let category = viewModel.allCategories.first(where: { $0.id == categoryID }) {
             return .confirmed(categoryName: category.name)
@@ -250,6 +251,33 @@ struct ImportSheet: View {
                 Toggle("First row is header", isOn: $hasHeader)
             }
 
+            Section("Import into account") {
+                if viewModel.accounts.isEmpty {
+                    Text("No accounts yet. Add one in the Accounts tab first.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Picker("Account", selection: $viewModel.selectedAccount) {
+                        ForEach(viewModel.accounts) { account in
+                            Text(account.name).tag(account as Account?)
+                        }
+                    }
+                    .accessibilityIdentifier("import-account-picker")
+                }
+            }
+
+            Section {
+                Picker("Spending is shown as", selection: Binding(
+                    get: { viewModel.spendingSign },
+                    set: { viewModel.chooseSpendingSign($0) }
+                )) {
+                    Text("Negative (-40.00)").tag(SpendingSign.negative)
+                    Text("Positive (40.00)").tag(SpendingSign.positive)
+                }
+                .accessibilityIdentifier("import-spending-sign-picker")
+            } footer: {
+                Text("Guessed from the account (and, for a credit card, your file). Rows with the other sign are imported as income, shown in green in the next step.")
+            }
+
             if !viewModel.csvSampleRows.isEmpty {
                 Section("File preview (first rows)") {
                     ForEach(Array(viewModel.csvSampleRows.prefix(4).enumerated()), id: \.offset) { _, row in
@@ -266,7 +294,8 @@ struct ImportSheet: View {
                         dateIndex: dateColIndex,
                         amountIndex: amountColIndex,
                         payeeIndex: payeeColIndex,
-                        hasHeader: hasHeader
+                        hasHeader: hasHeader,
+                        spendingSign: viewModel.spendingSign
                     )
                     Task {
                         do {
@@ -286,6 +315,13 @@ struct ImportSheet: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("import-parse-preview-button")
             }
+        }
+        // `initial` covers a newly loaded file, because this step's view is rebuilt for it.
+        .onChange(of: amountColIndex, initial: true) {
+            viewModel.refreshSpendingSignGuess(amountIndex: amountColIndex)
+        }
+        .onChange(of: viewModel.selectedAccount?.id) {
+            viewModel.refreshSpendingSignGuess(amountIndex: amountColIndex)
         }
     }
 
@@ -310,16 +346,14 @@ struct ImportSheet: View {
             }
 
             Section("Import into account") {
-                Picker("Account", selection: $viewModel.selectedAccount) {
-                    ForEach(viewModel.accounts) { account in
-                        Text(account.name).tag(account as Account?)
-                    }
-                }
+                Text(viewModel.selectedAccount?.name ?? "None")
             }
 
             if !viewModel.pendingTransactions.isEmpty {
                 Section("Transactions to import") {
-                    ForEach(viewModel.pendingTransactions, id: \.importHash) { tx in
+                    // Keyed by position: a same-day purchase and refund with the same payee and amount share an
+                    // importHash (it ignores the sign) but show different types.
+                    ForEach(Array(viewModel.pendingTransactions.enumerated()), id: \.offset) { _, tx in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(tx.payee)
@@ -332,6 +366,7 @@ struct ImportSheet: View {
                             VStack(alignment: .trailing, spacing: Theme.Spacing.tight) {
                                 categoryChip(for: tx)
                                 Text(tx.amount, format: .currency(code: viewModel.selectedAccount?.currency ?? Locale.current.currency?.identifier ?? "USD"))
+                                    .foregroundStyle(tx.type == .credit ? Theme.Colors.positive : .primary)
                             }
                         }
                     }
