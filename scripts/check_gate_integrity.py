@@ -17,7 +17,7 @@ Flags, via a git diff against the base branch:
      rename caveat as #1 — a test renamed away rather than deleted outright
      isn't caught. A test whose code is removed passes only when one of the
      branch's own commits names it in a `Removed-test: <path> (<reason>)`
-     trailer; each one is printed for the reviews to check.
+     trailer (one trailer per file); each one is printed for the reviews to check.
   3. A new suppression/skip marker introduced in the diff: swiftlint:disable
      and XCTSkip are checked everywhere; a Swift Testing .disabled() trait
      is checked in test files only, since SwiftUI's .disabled(condition)
@@ -484,14 +484,18 @@ if deleted_tests:
     log = run("git", "log", "-z", "--format=%(trailers:key=Removed-test,valueonly,unfold)",
               f"{BASE_REF}..HEAD")
     values = [v.strip() for v in log.replace("\0", "\n").splitlines()]
-    # Matched per deleted path, not split at the first " (": a path may hold one itself.
-    for p in deleted_tests:
-        for value in values:
-            if value.startswith(p + " (") and value.endswith(")") and value[len(p) + 2:-1].strip():
-                declared[p] = value[len(p) + 2:-1]
+    # Matched against the deleted paths, not split at the first " (": a path may hold one itself.
+    # A value declares only the longest path it matches, so `a (b).swift (gone)` can't also
+    # declare a deleted `a`.
+    for value in values:
+        matches = [p for p in deleted_tests
+                   if value.startswith(p + " (") and value.endswith(")") and value[len(p) + 2:-1].strip()]
+        if matches:
+            p = max(matches, key=len)
+            declared[p] = value[len(p) + 2:-1]
     removed = [p for p in deleted_tests if p in declared]
     if removed:
-        print("Test file(s) removed by a Removed-test trailer: "
+        print(f"{len(removed)} test file(s) removed by a Removed-test trailer: "
               + ", ".join(f"{p} ({declared[p]})" for p in removed))
     deleted_tests = [p for p in deleted_tests if p not in declared]
 if deleted_tests:

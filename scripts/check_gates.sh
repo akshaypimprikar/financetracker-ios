@@ -452,7 +452,7 @@ if wants 11; then
         if [ "$RC" -eq 0 ] && echo "$OUT" | grep -q "removed by a Removed-test trailer"; then
             # A declared removal passes, but every review must see it, as with Gate 10's accepted exceptions.
             section "Gate 11 — gate integrity"; echo "$OUT"
-            N=$(echo "$OUT" | grep "removed by a Removed-test trailer" | sed 's/^[^:]*: //' | tr ',' '\n' | grep -c .)
+            N=$(echo "$OUT" | sed -n 's/^\([0-9][0-9]*\) test file(s) removed by a Removed-test trailer: .*/\1/p')
             row "[✓] Gate integrity — $N test file(s) removed by a Removed-test trailer (see report)"
         elif [ "$RC" -eq 0 ]; then row "[✓] Gate integrity"
         else section "Gate 11 — gate integrity"; echo "$OUT"; fail_row "Gate integrity — violations (see report)"; fi
