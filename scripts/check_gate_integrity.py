@@ -17,7 +17,8 @@ Flags, via a git diff against the base branch:
      rename caveat as #1 — a test renamed away rather than deleted outright
      isn't caught. A test deleted in the same diff as the non-test file it
      is named after (FooTests.swift with Foo.swift, test_foo.py with
-     foo.py) passes: that is removed code, not a dodged failure.
+     foo.py) passes when no non-test file by that name is left anywhere at
+     HEAD: that is removed code, not a dodged failure.
   3. A new suppression/skip marker introduced in the diff: swiftlint:disable
      and XCTSkip are checked everywhere; a Swift Testing .disabled() trait
      is checked in test files only, since SwiftUI's .disabled(condition)
@@ -491,11 +492,22 @@ elif branch.startswith("feature/"):
 
 # 2. Previously-existing test files deleted rather than fixed
 deleted_tests = [p for p, s in status_by_path.items() if s == "D" and is_test_path(p)]
-# A test deleted with the file it tests is removed code, not a dodged failure.
-deleted_subjects = {
-    os.path.basename(p) for p, s in status_by_path.items() if s == "D" and not is_test_path(p)
-}
-deleted_tests = [p for p in deleted_tests if tested_file_name(p) not in deleted_subjects]
+# A test deleted with the file it tests is removed code, not a dodged failure. The name must be
+# gone from the whole tree at HEAD: a file moved (as a delete plus an add) or a namesake in
+# another folder still has code the test may cover.
+if deleted_tests:
+    deleted_subjects = {
+        os.path.basename(p) for p, s in status_by_path.items() if s == "D" and not is_test_path(p)
+    }
+    remaining = {
+        os.path.basename(p)
+        for p in run("git", "ls-tree", "-r", "-z", "--name-only", "HEAD").split("\0")
+        if p and not is_test_path(p)
+    }
+    deleted_tests = [
+        p for p in deleted_tests
+        if tested_file_name(p) not in deleted_subjects or tested_file_name(p) in remaining
+    ]
 if deleted_tests:
     violations.append("Test file(s) deleted rather than fixed: " + ", ".join(deleted_tests))
 
