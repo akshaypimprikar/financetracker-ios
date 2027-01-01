@@ -171,6 +171,18 @@ class GateIntegrityPathTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Test file(s) removed by a Removed-test trailer: Tests/FooTests.swift (Foo is removed)", r.stdout)
 
+    def test_trailer_for_a_path_holding_parentheses_passes(self):
+        self.write("Tests (old)/Foo (2)Tests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests (old)/Foo (2)Tests.swift"))
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m",
+            "refactor: remove Foo\n\nRemoved-test: Tests (old)/Foo (2)Tests.swift (Foo is removed)\n")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Tests (old)/Foo (2)Tests.swift (Foo is removed)", r.stdout)
+
     def test_trailer_for_another_path_does_not_exempt(self):
         r = self.delete_test_with_message(
             "refactor: remove Foo\n\nRemoved-test: Tests/BarTests.swift (wrong file)\n")
