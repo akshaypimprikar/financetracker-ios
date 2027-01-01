@@ -15,7 +15,9 @@ Flags, via a git diff against the base branch:
      caught through its rename source.
   2. A previously-existing test file deleted rather than fixed. Same
      rename caveat as #1 — a test renamed away rather than deleted outright
-     isn't caught.
+     isn't caught. A test whose code is removed passes only when one of the
+     branch's own commits names it in a `Removed-test: <path> (<reason>)`
+     trailer (one trailer per file); each one is printed for the reviews to check.
   3. A new suppression/skip marker introduced in the diff: swiftlint:disable
      and XCTSkip are checked everywhere; a Swift Testing .disabled() trait
      is checked in test files only, since SwiftUI's .disabled(condition)
@@ -474,8 +476,39 @@ elif branch.startswith("feature/"):
 
 # 2. Previously-existing test files deleted rather than fixed
 deleted_tests = [p for p, s in status_by_path.items() if s == "D" and is_test_path(p)]
+# A test removed on purpose (its code is gone) is declared on one of this branch's own commits
+# with a `Removed-test: <path> (<reason>)` trailer, and listed here so every review sees it. No
+# rule based on file names can tell removed code from code rewritten into another file.
 if deleted_tests:
-    violations.append("Test file(s) deleted rather than fixed: " + ", ".join(deleted_tests))
+    declared = {}
+    log = run("git", "log", "-z", "--format=%(trailers:key=Removed-test,valueonly,unfold)",
+              f"{BASE_REF}..HEAD")
+    # split("\n"), not splitlines(): see find_suppressions. One trailer value holding U+2028
+    # or "\r" must stay one value, or it could declare a second file.
+    values = [v.strip() for v in log.replace("\0", "\n").split("\n")]
+    # Matched against the deleted paths, not split at the first " (": a path may hold one itself.
+    # A value declares only the longest deleted path it matches: with `a` and `a (b).swift` both
+    # deleted, `a (b).swift (gone)` declares only the second. With only `a` deleted, it declares
+    # `a` (reason `b).swift (gone`), and the quoted report shows that.
+    for value in values:
+        matches = [p for p in deleted_tests
+                   if value.startswith(p + " (") and value.endswith(")") and value[len(p) + 2:-1].strip()]
+        if matches:
+            p = max(matches, key=len)
+            # `git log` lists the newest commit first, so its reason is kept.
+            declared.setdefault(p, value[len(p) + 2:-1])
+    removed = [p for p in deleted_tests if p in declared]
+    if removed:
+        # Quoted, so the report shows which path was counted, not the trailer's text.
+        print(f"{len(removed)} test file(s) removed by a Removed-test trailer: "
+              + ", ".join(f"{p!r}: {declared[p]!r}" for p in removed))
+    deleted_tests = [p for p in deleted_tests if p not in declared]
+if deleted_tests:
+    violations.append(
+        "Test file(s) deleted rather than fixed: " + ", ".join(deleted_tests)
+        + " — if the code a test covers is removed, name the test in a "
+        "'Removed-test: <path> (<reason>)' trailer on one of this branch's commits"
+    )
 
 # 3 & 4. New suppression markers and unfinished stubs — application source
 # only. Gate-definition files and this script's own file describe these

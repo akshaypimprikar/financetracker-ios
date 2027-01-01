@@ -1141,3 +1141,33 @@
 **Rule violated:** no formal rule, caught in review
 **File:** `FinanceTracker/Views/Budgets/BudgetListView.swift:75`, `FinanceTracker/Views/Dashboard/DashboardView.swift:97`
 **Caught by:** this review
+
+## 2026-12-31 — PR#240 — Name-based test exemption skipped test-path files when checking what remains
+**What was wrong:** The first exemption looked only at non-test files left at HEAD, so deleting `Sources/Foo.swift` and `Tests/FooTests.swift` and re-adding the code under a `Test/` folder still exempted `FooTests.swift`.
+**Rule violated:** no formal rule, caught in review
+**File:** `scripts/check_gate_integrity.py` (check #2, name rule since removed)
+**Caught by:** this review
+
+## 2026-12-31 — PR#240 — Name-based test exemption matched exact basenames only
+**What was wrong:** Rewriting the covered code into another file (`Bar.swift`, `foo.swift`, `Foo+Math.swift`) left no file named `Foo.swift`, so `FooTests.swift` was exempted while its code remained; the docs claimed more than the rule checked. No name rule can close this, so the exemption became an explicit `Removed-test:` trailer.
+**Rule violated:** no formal rule, caught in review
+**File:** `scripts/check_gate_integrity.py` (check #2, name rule since removed)
+**Caught by:** this review
+
+## 2026-12-31 — PR#240 — `git ls-tree` without `--full-tree` read only the current directory
+**What was wrong:** Run from a subdirectory, `git ls-tree -r HEAD` listed only that subtree, so a covered file still present elsewhere looked gone and its test was exempted.
+**Rule violated:** no formal rule, caught in review
+**File:** `scripts/check_gate_integrity.py` (check #2, name rule since removed)
+**Caught by:** this review
+
+## 2026-12-31 — PR#240 — A rename-paired test removal was blocked
+**What was wrong:** When git paired a deleted test with an added file as a rename (R079 `Foo` -> `Baz`), the exemption never saw the deletion, so a legitimate removal failed the gate.
+**Rule violated:** no formal rule, caught in review
+**File:** `scripts/check_gate_integrity.py` (check #2)
+**Caught by:** this review
+
+## 2026-12-31 — PR#240 — One Removed-test trailer exempted two deleted tests
+**What was wrong:** A trailer value was matched to every deleted path it started with, so `Removed-test: Tests/FooTests.swift (old).swift (gone)` also exempted a deleted `Tests/FooTests.swift`, and the report never named that file.
+**Rule violated:** no formal rule, caught in review
+**File:** `scripts/check_gate_integrity.py:487`
+**Caught by:** this review (`Round confirm`)

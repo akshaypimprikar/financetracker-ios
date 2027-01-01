@@ -110,6 +110,9 @@ coverage pass is too expensive to repeat here. Everything else that is cheap and
    `TransactionImportActor.swift` changed) as written in `gates/SKILL.md`, substituting `$BASE` for `develop`; it
    prints nothing on a pass. Any result that disagrees — a script exits non-zero, a gate line differs, a grep prints
    a hit — is **CHANGES REQUESTED**, quoting the command and its output.
+   If Gate 11 prints `N test file(s) removed by a Removed-test trailer`, check each listed test: the code it covered
+   must be gone from the PR head (not moved or rewritten into another file). A test whose code remains is
+   **CHANGES REQUESTED**, naming the file.
    Gates 1, 2, 6, 7, 8, 13 and 14 (build, tests, coverage, security skill, advisory heuristics, screenshots, the
    `xcodebuild` golden test) are **not** re-run here; state that they rest on the summary and CI.
 3. **Check CI.** If a PR exists:

@@ -141,6 +141,141 @@ class GateIntegrityPathTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn(":(top)Q.swift: new suppression marker", r.stdout)
 
+    def test_deleted_test_fails(self):
+        self.write("Sources/Foo.swift", "let x = 1\n")
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        self.commit("delete the test only")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def delete_test_with_message(self, message):
+        self.write("Sources/Foo.swift", "let x = 1\n")
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.write("Tests/BarTests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Sources/Foo.swift"))
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", message)
+        return self.run_script("feature/x")
+
+    def test_test_named_in_a_removed_test_trailer_passes_and_is_listed(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nFoo has no callers.\n\n"
+            "Removed-test: Tests/FooTests.swift (Foo is removed)\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: 'Tests/FooTests.swift': 'Foo is removed'", r.stdout)
+
+    def delete_colliding_tests_with_message(self, message):
+        # One deleted path plus " (" is the start of the other.
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.write("Tests/FooTests.swift (old).swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift (old).swift"))
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", message)
+        return self.run_script("feature/x")
+
+    def test_one_trailer_exempts_only_the_longest_path_it_matches(self):
+        r = self.delete_colliding_tests_with_message(
+            "refactor: remove old\n\nRemoved-test: Tests/FooTests.swift (old).swift (gone)\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("deleted rather than fixed: Tests/FooTests.swift —", r.stdout)
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: 'Tests/FooTests.swift (old).swift': 'gone'\n",
+                      r.stdout)
+
+    def test_a_trailer_for_each_colliding_path_exempts_both(self):
+        r = self.delete_colliding_tests_with_message(
+            "refactor: remove both\n\nRemoved-test: Tests/FooTests.swift (old).swift (gone)\n"
+            "Removed-test: Tests/FooTests.swift (Foo is removed)\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("2 test file(s) removed by a Removed-test trailer: ", r.stdout)
+        self.assertIn("'Tests/FooTests.swift': 'Foo is removed'", r.stdout)
+        self.assertIn("'Tests/FooTests.swift (old).swift': 'gone'", r.stdout)
+
+    def test_trailer_for_a_path_holding_parentheses_passes(self):
+        self.write("Tests (old)/Foo (2)Tests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests (old)/Foo (2)Tests.swift"))
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m",
+            "refactor: remove Foo\n\nRemoved-test: Tests (old)/Foo (2)Tests.swift (Foo is removed)\n")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("'Tests (old)/Foo (2)Tests.swift': 'Foo is removed'", r.stdout)
+
+    def test_report_quotes_the_path_a_trailer_declares(self):
+        # A trailer for an undeleted longer path declares the deleted shorter one; the
+        # report must show which path it counted, not echo the trailer.
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m",
+            "refactor: remove\n\nRemoved-test: Tests/FooTests.swift (old).swift (gone)\n")
+        r = self.run_script("feature/x")
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: "
+                      "'Tests/FooTests.swift': 'old).swift (gone'", r.stdout)
+
+    def test_newest_trailer_for_a_path_gives_the_reason(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/FooTests.swift (first reason)\n")
+        git(self.dir, "commit", "-q", "--allow-empty", "-m",
+            "docs: reason\n\nRemoved-test: Tests/FooTests.swift (newer reason)\n")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("'Tests/FooTests.swift': 'newer reason'", r.stdout)
+
+    def test_a_line_separator_inside_a_trailer_does_not_declare_a_second_file(self):
+        # git keeps U+2028, \r and similar inside one trailer value; only "\n" ends one.
+        for sep in ["\u2028", "\r", "\x0c", "\x1d", "\x85"]:
+            with self.subTest(sep=repr(sep)):
+                self.setUp()  # a fresh repo for each separator
+                r = self.delete_test_with_message(
+                    "refactor: remove Foo\n\nRemoved-test: Tests/BarTests.swift (a)" + sep
+                    + "Tests/FooTests.swift (b)\n")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_trailer_for_another_path_does_not_exempt(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/BarTests.swift (wrong file)\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_trailer_without_a_reason_does_not_exempt(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/FooTests.swift\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_removed_test_line_outside_the_trailer_block_does_not_exempt(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/FooTests.swift (in the body)\n"
+            "and more body text after it.\n\nCo-Authored-By: someone <a@b.c>\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_trailer_on_a_base_branch_commit_does_not_exempt(self):
+        # Only this branch's own commits can declare a removal.
+        self.write("Tests/FooTests.swift", "// test\n")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", "add\n\nRemoved-test: Tests/FooTests.swift (declared early)\n")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        self.commit("delete")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
     def test_clean_change_passes(self):
         self.branch("feature/x")
         self.write("Sources/App.swift", "let x = 1\n")
