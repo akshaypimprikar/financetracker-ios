@@ -235,6 +235,17 @@ class GateIntegrityPathTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("'Tests/FooTests.swift': 'newer reason'", r.stdout)
 
+    def test_a_line_separator_inside_a_trailer_does_not_declare_a_second_file(self):
+        # git keeps U+2028, \r and similar inside one trailer value; only "\n" ends one.
+        for sep in ["\u2028", "\r", "\x0c", "\x1d", "\x85"]:
+            with self.subTest(sep=repr(sep)):
+                self.setUp()  # a fresh repo for each separator
+                r = self.delete_test_with_message(
+                    "refactor: remove Foo\n\nRemoved-test: Tests/BarTests.swift (a)" + sep
+                    + "Tests/FooTests.swift (b)\n")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
     def test_trailer_for_another_path_does_not_exempt(self):
         r = self.delete_test_with_message(
             "refactor: remove Foo\n\nRemoved-test: Tests/BarTests.swift (wrong file)\n")
