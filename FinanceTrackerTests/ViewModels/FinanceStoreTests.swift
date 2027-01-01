@@ -7,8 +7,6 @@ import SwiftData
 @Suite("FinanceStore")
 struct FinanceStoreTests {
 
-    private let refreshFailed = "Your change was saved, but this screen couldn't be refreshed. Switch tabs to see it."
-
     private static let cal = Calendar.current
     private static let thisMonth = cal.date(from: cal.dateComponents([.year, .month], from: .now))!
     private static let lastMonth = cal.date(byAdding: .month, value: -1, to: thisMonth)!
@@ -19,12 +17,7 @@ struct FinanceStoreTests {
 
     private func makeStore(_ ctx: ModelContext, accounts: (any AccountRepositoryProtocol)? = nil,
                            budgets: (any BudgetRepositoryProtocol)? = nil) -> FinanceStore {
-        FinanceStore(
-            accountRepo: accounts ?? SwiftDataAccountRepository(context: ctx),
-            transactionRepo: SwiftDataTransactionRepository(context: ctx),
-            categoryRepo: SwiftDataCategoryRepository(context: ctx),
-            budgetRepo: budgets ?? SwiftDataBudgetRepository(context: ctx)
-        )
+        makeFinanceStore(ctx, accounts: accounts, budgets: budgets)
     }
 
     // MARK: - Load
@@ -104,17 +97,6 @@ struct FinanceStoreTests {
         #expect(throws: (any Error).self) { try store.load() }
 
         #expect(store.accounts.map(\.name) == ["Checking"])
-    }
-
-    @Test func aFailedRefreshSaysSoOnce() throws {
-        let ctx = ModelContext(try makeContainer())
-        let budgets = SwitchableBudgetRepository(SwiftDataBudgetRepository(context: ctx))
-        budgets.failFetch = true
-        let store = makeStore(ctx, budgets: budgets)
-
-        store.refresh()
-
-        #expect(store.errorMessage == "Couldn't load your data.")
     }
 
     // MARK: - Transactions list
@@ -283,73 +265,6 @@ struct FinanceStoreTests {
 
     // MARK: - Deletes
 
-    /// The count comes from the store's list: `account.transactions` on the main context stays
-    /// empty after a CSV import saved on the import actor's context.
-    @Test func accountDeleteCountsTransactionsSavedByAnotherContext() throws {
-        let container = try makeContainer()
-        let ctx = ModelContext(container)
-        let checking = Account(name: "Checking", type: .checking)
-        let savings = Account(name: "Savings", type: .savings)
-        ctx.insert(checking); ctx.insert(savings)
-        try ctx.save()
-        let store = makeStore(ctx)
-        try store.load()
-        let other = ModelContext(container)
-        let otherChecking = try #require(try other.fetch(FetchDescriptor<Account>()).first { $0.name == "Checking" })
-        let otherSavings = try #require(try other.fetch(FetchDescriptor<Account>()).first { $0.name == "Savings" })
-        other.insert(Transaction(date: .now, amount: 5, payee: "Coffee", type: .debit, account: otherChecking))
-        other.insert(Transaction(date: .now, amount: 9, payee: "Lunch", type: .debit, account: otherChecking))
-        // A transfer into Checking belongs to Savings and stays when Checking is deleted.
-        other.insert(Transaction(date: .now, amount: 100, payee: "Move", type: .transfer,
-                                 account: otherSavings, toAccount: otherChecking))
-        try other.save()
-        try store.load()
-
-        let request = store.deleteRequest(for: checking)
-
-        #expect(request.title == "Delete “Checking”?")
-        #expect(request.message == "Its 2 transactions will be deleted too. This can't be undone.")
-        request.perform()
-        #expect(store.accounts.map(\.name) == ["Savings"])
-        #expect(store.transactions.map(\.payee) == ["Move"])
-        #expect(store.errorMessage == nil)
-    }
-
-    @Test func deleteTextForOneOrNoTransactions() throws {
-        let ctx = ModelContext(try makeContainer())
-        let one = Account(name: "One", type: .checking)
-        let none = Account(name: "None", type: .cash)
-        ctx.insert(one); ctx.insert(none)
-        ctx.insert(Transaction(date: .now, amount: 5, payee: "Coffee", type: .debit, account: one))
-        try ctx.save()
-        let store = makeStore(ctx)
-        try store.load()
-
-        #expect(store.deleteRequest(for: one).message == "Its 1 transaction will be deleted too. This can't be undone.")
-        #expect(store.deleteRequest(for: none).message == "This can't be undone.")
-    }
-
-    @Test func deleteTextForTransactionsBudgetsAndCategories() throws {
-        let ctx = ModelContext(try makeContainer())
-        let checking = Account(name: "Checking", type: .checking)
-        let food = FinanceTracker.Category(name: "Food", icon: "fork.knife", colorHex: "#FF0000", type: .expense)
-        let tx = Transaction(date: .now, amount: 5, payee: "Coffee", type: .debit, account: checking)
-        let budget = Budget(monthlyLimit: 100, month: Self.thisMonth, category: food)
-        ctx.insert(checking); ctx.insert(food); ctx.insert(tx); ctx.insert(budget)
-        try ctx.save()
-        let store = makeStore(ctx)
-        try store.load()
-
-        #expect(store.deleteRequest(for: tx).title == "Delete “Coffee”?")
-        #expect(store.deleteRequest(for: tx).message == "This can't be undone.")
-        #expect(store.deleteRequest(for: budget).title == "Delete the Food budget?")
-        #expect(store.deleteRequest(for: budget).message == "Your transactions stay as they are.")
-        #expect(store.deleteRequest(for: food).title == "Delete “Food”?")
-        #expect(store.deleteRequest(for: food).message
-                == "Its budgets will be deleted, and its transactions will become uncategorized. This can't be undone.")
-    }
-
-    /// Regression (PR #239): a category delete takes its budgets, which every budget list must drop.
     @Test func categoryDeleteDropsItsBudgetsEverywhere() throws {
         let ctx = ModelContext(try makeContainer())
         let checking = Account(name: "Checking", type: .checking)
@@ -391,96 +306,6 @@ struct FinanceStoreTests {
         #expect(store.unbudgetedCategories.map(\.name) == ["Food"])
     }
 
-    @Test func aFailedDeleteSaysSoAndKeepsTheRow() throws {
-        let ctx = ModelContext(try makeContainer())
-        ctx.insert(Account(name: "Checking", type: .checking))
-        try ctx.save()
-        let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
-        accounts.failDelete = true
-        let store = makeStore(ctx, accounts: accounts)
-        try store.load()
-
-        store.deleteRequest(for: try #require(store.accounts.first)).perform()
-
-        #expect(store.errorMessage == "Couldn't delete the account.")
-        #expect(store.accounts.map(\.name) == ["Checking"])
-    }
-
-    /// Regression (PR #238, #239): a delete that is saved stays reported as saved when the re-read
-    /// fails, and nothing removed with it stays in a list.
-    @Test func aDeleteWhoseRefreshFailsSaysSavedAndDropsEverythingRemoved() throws {
-        let ctx = ModelContext(try makeContainer())
-        let checking = Account(name: "Checking", type: .checking)
-        let food = FinanceTracker.Category(name: "Food", icon: "fork.knife", colorHex: "#FF0000", type: .expense)
-        ctx.insert(checking); ctx.insert(food)
-        ctx.insert(Transaction(date: .now, amount: 5, payee: "Coffee", type: .debit, account: checking, category: food))
-        try ctx.save()
-        let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
-        let store = makeStore(ctx, accounts: accounts)
-        try store.load()
-        store.filterAccount = checking
-        accounts.failFetch = true
-
-        store.deleteRequest(for: checking).perform()
-
-        #expect(store.errorMessage == refreshFailed)
-        #expect(store.accounts.isEmpty)
-        #expect(store.transactions.isEmpty)
-        #expect(store.categorySpending.isEmpty)
-        #expect(store.filterAccount == nil)
-    }
-
-    @Test func aCategoryDeleteWhoseRefreshFailsDropsItsBudgets() throws {
-        let ctx = ModelContext(try makeContainer())
-        let checking = Account(name: "Checking", type: .checking)
-        let food = FinanceTracker.Category(name: "Food", icon: "fork.knife", colorHex: "#FF0000", type: .expense)
-        ctx.insert(checking); ctx.insert(food)
-        ctx.insert(Transaction(date: .now, amount: 5, payee: "Grocer", type: .debit, account: checking, category: food))
-        ctx.insert(Budget(monthlyLimit: 100, month: Self.thisMonth, category: food))
-        try ctx.save()
-        let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
-        let store = makeStore(ctx, accounts: accounts)
-        try store.load()
-        accounts.failFetch = true
-
-        store.deleteRequest(for: food).perform()
-
-        #expect(store.errorMessage == refreshFailed)
-        #expect(store.categories.isEmpty)
-        #expect(store.budgets.isEmpty)
-        #expect(store.thisMonthBudgets.isEmpty)
-        #expect(store.categorySpending.isEmpty)
-        #expect(store.transactions.map(\.payee) == ["Grocer"])
-    }
-
-    @Test func anAddWhoseRefreshFailsDoesNotThrow() throws {
-        let ctx = ModelContext(try makeContainer())
-        let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
-        accounts.failFetch = true
-        let store = makeStore(ctx, accounts: accounts)
-
-        try store.addAccount(name: "Checking", type: .checking, currency: "USD", colorHex: "#000000",
-                             icon: "banknote", openingBalance: 0)
-
-        #expect(store.errorMessage == refreshFailed)
-        #expect(try SwiftDataAccountRepository(context: ctx).fetchAll().map(\.name) == ["Checking"])
-    }
-
-    @Test func everyWriteTellsTheImportScreenEvenWhenTheRefreshFails() throws {
-        let ctx = ModelContext(try makeContainer())
-        let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
-        let store = makeStore(ctx, accounts: accounts)
-        var calls = 0
-        store.onChange = { calls += 1 }
-
-        try store.addAccount(name: "Checking", type: .checking, currency: "USD", colorHex: "#000000",
-                             icon: "banknote", openingBalance: 0)
-        accounts.failFetch = true
-        store.deleteRequest(for: try #require(store.accounts.first)).perform()
-
-        #expect(calls == 2)
-    }
-
     // MARK: - Saves made elsewhere
 
     @Test func scheduledReloadsRunOnceForABurst() async throws {
@@ -519,8 +344,20 @@ struct FinanceStoreTests {
     }
 }
 
+/// FinanceStore over the SwiftData repositories, with any of them swapped for a test double.
+@MainActor
+func makeFinanceStore(_ ctx: ModelContext, accounts: (any AccountRepositoryProtocol)? = nil,
+                      budgets: (any BudgetRepositoryProtocol)? = nil) -> FinanceStore {
+    FinanceStore(
+        accountRepo: accounts ?? SwiftDataAccountRepository(context: ctx),
+        transactionRepo: SwiftDataTransactionRepository(context: ctx),
+        categoryRepo: SwiftDataCategoryRepository(context: ctx),
+        budgetRepo: budgets ?? SwiftDataBudgetRepository(context: ctx)
+    )
+}
+
 /// Wraps the real repository; each switch makes one call throw.
-private final class SwitchableAccountRepository: AccountRepositoryProtocol {
+final class SwitchableAccountRepository: AccountRepositoryProtocol {
     struct Failed: Error {}
     private let base: SwiftDataAccountRepository
     var failFetch = false
@@ -545,7 +382,7 @@ private final class SwitchableAccountRepository: AccountRepositoryProtocol {
     }
 }
 
-private final class SwitchableBudgetRepository: BudgetRepositoryProtocol {
+final class SwitchableBudgetRepository: BudgetRepositoryProtocol {
     struct Failed: Error {}
     private let base: SwiftDataBudgetRepository
     var failFetch = false
