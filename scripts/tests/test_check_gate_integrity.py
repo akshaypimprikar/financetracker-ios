@@ -152,64 +152,54 @@ class GateIntegrityPathTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
 
-    def test_test_deleted_with_the_file_it_tests_passes(self):
-        # Removing code removes its tests: FooTests.swift goes with Foo.swift, test_bar.py with bar.py.
-        self.write("Sources/Foo.swift", "let x = 1\n")
-        self.write("Tests/Unit/FooTests.swift", "// test\n")
-        self.write("scripts/bar.py", "x = 1\n")
-        self.write("scripts/tests/test_bar.py", "# test\n")
-        self.commit("add")
-        self.branch("feature/x")
-        for rel in ["Sources/Foo.swift", "Tests/Unit/FooTests.swift", "scripts/bar.py", "scripts/tests/test_bar.py"]:
-            os.remove(os.path.join(self.dir, rel))
-        self.commit("remove Foo and bar")
-        r = self.run_script("feature/x")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_test_deleted_while_its_file_stays_fails(self):
-        # Another file deleted in the same diff doesn't excuse it; nor does a test of a test.
-        self.write("Sources/Foo.swift", "let x = 1\n")
-        self.write("Sources/Other.swift", "let y = 1\n")
-        self.write("Tests/FooTests.swift", "// test\n")
-        self.write("Tests/HelperTests.swift", "// test\n")
-        self.write("Tests/Helper.swift", "// helper used by tests\n")
-        self.commit("add")
-        self.branch("feature/x")
-        for rel in ["Sources/Other.swift", "Tests/FooTests.swift", "Tests/HelperTests.swift", "Tests/Helper.swift"]:
-            os.remove(os.path.join(self.dir, rel))
-        self.commit("delete")
-        r = self.run_script("feature/x")
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift, Tests/Helper.swift, Tests/HelperTests.swift", r.stdout)
-
-    def test_test_deleted_when_its_file_moved_fails(self):
-        # Foo.swift still exists at HEAD, under another folder: its code wasn't removed.
+    def delete_test_with_message(self, message):
         self.write("Sources/Foo.swift", "let x = 1\n")
         self.write("Tests/FooTests.swift", "// test\n")
+        self.write("Tests/BarTests.swift", "// test\n")
         self.commit("add")
         self.branch("feature/x")
         os.remove(os.path.join(self.dir, "Sources/Foo.swift"))
         os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
-        # Rewritten while moved, so git sees a delete and an add rather than a rename.
-        self.write("Sources/Moved/Foo.swift", "struct Foo {\n    var total = 2\n    var name = \"\"\n}\n")
-        self.commit("move Foo, drop its test")
-        r = self.run_script("feature/x")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", message)
+        return self.run_script("feature/x")
+
+    def test_test_named_in_a_removed_test_trailer_passes_and_is_listed(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nFoo has no callers.\n\n"
+            "Removed-test: Tests/FooTests.swift (Foo is removed)\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Test file(s) removed by a Removed-test trailer: Tests/FooTests.swift (Foo is removed)", r.stdout)
+
+    def test_trailer_for_another_path_does_not_exempt(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/BarTests.swift (wrong file)\n")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
 
-    def test_test_deleted_with_a_same_named_file_elsewhere_fails(self):
-        # A Foo.swift deleted in one module doesn't excuse FooTests while another Foo.swift stays.
-        self.write("ModuleA/Foo.swift", "let x = 1\n")
-        self.write("ModuleB/Foo.swift", "let y = 1\n")
-        self.write("Tests/FooTests.swift", "// test\n")
-        self.commit("add")
-        self.branch("feature/x")
-        os.remove(os.path.join(self.dir, "ModuleA/Foo.swift"))
-        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
-        self.commit("delete one Foo and the test")
-        r = self.run_script("feature/x")
+    def test_trailer_without_a_reason_does_not_exempt(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/FooTests.swift\n")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_removed_test_line_outside_the_trailer_block_does_not_exempt(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/FooTests.swift (in the body)\n"
+            "and more body text after it.\n\nCo-Authored-By: someone <a@b.c>\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_trailer_on_a_base_branch_commit_does_not_exempt(self):
+        # Only this branch's own commits can declare a removal.
+        self.write("Tests/FooTests.swift", "// test\n")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", "add\n\nRemoved-test: Tests/FooTests.swift (declared early)\n")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        self.commit("delete")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
     def test_clean_change_passes(self):
         self.branch("feature/x")
