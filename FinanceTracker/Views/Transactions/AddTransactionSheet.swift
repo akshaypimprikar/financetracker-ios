@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AddTransactionSheet: View {
-    @Bindable var viewModel: TransactionViewModel
+    let store: FinanceStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var date = Date.now
@@ -44,14 +44,14 @@ struct AddTransactionSheet: View {
                     }
                     Picker("Account", selection: $selectedAccount) {
                         Text("Select account").tag(nil as Account?)
-                        ForEach(viewModel.accounts) { account in
+                        ForEach(store.accounts) { account in
                             Text(account.name).tag(account as Account?)
                         }
                     }
                     if isTransfer {
                         Picker("To Account", selection: $selectedToAccount) {
                             Text("Select account").tag(nil as Account?)
-                            ForEach(viewModel.accounts.filter {
+                            ForEach(store.accounts.filter {
                                 $0.id != selectedAccount?.id
                             }) { account in
                                 Text(account.name).tag(account as Account?)
@@ -60,7 +60,7 @@ struct AddTransactionSheet: View {
                     } else {
                         Picker("Category", selection: $selectedCategoryID) {
                             Text("Uncategorized").tag(nil as UUID?)
-                            ForEach(viewModel.categories) { cat in
+                            ForEach(store.categories) { cat in
                                 Text(cat.name).tag(cat.id as UUID?)
                             }
                         }
@@ -83,12 +83,12 @@ struct AddTransactionSheet: View {
                         guard let account = selectedAccount,
                               let amount = AmountInput.decimal(from: amountText) else { return }
                         do {
-                            try viewModel.add(
+                            try store.addTransaction(
                                 date: date, amount: amount, payee: payee,
                                 notes: notes.isEmpty ? nil : notes,
                                 type: type, account: account,
                                 toAccount: isTransfer ? selectedToAccount : nil,
-                                category: isTransfer ? nil : viewModel.categories.first { $0.id == selectedCategoryID }
+                                category: isTransfer ? nil : store.categories.first { $0.id == selectedCategoryID }
                             )
                             dismiss()
                         } catch {
@@ -101,7 +101,7 @@ struct AddTransactionSheet: View {
             }
         }
         .onAppear {
-            selectedAccount = viewModel.accounts.first
+            selectedAccount = store.accounts.first
         }
     }
 }

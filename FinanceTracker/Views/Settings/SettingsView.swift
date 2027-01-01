@@ -1,15 +1,15 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @Bindable var categoryVM: CategoryViewModel
+    let store: FinanceStore
     @State private var isPresentingAdd = false
     @State private var pendingDelete: DeleteRequest?
 
     private var expenseCategories: [Category] {
-        categoryVM.categories.filter { $0.type == .expense }
+        store.categories.filter { $0.type == .expense }
     }
     private var incomeCategories: [Category] {
-        categoryVM.categories.filter { $0.type == .income }
+        store.categories.filter { $0.type == .income }
     }
 
     var body: some View {
@@ -21,7 +21,7 @@ struct SettingsView: View {
                 Label(cat.name, systemImage: cat.icon)
             }
 
-            if categoryVM.categories.isEmpty {
+            if store.categories.isEmpty {
                 ContentUnavailableView(
                     "No Categories",
                     systemImage: "tag",
@@ -37,16 +37,13 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $isPresentingAdd) {
-            AddCategorySheet(categoryVM: categoryVM)
+            AddCategorySheet(store: store)
         }
-        .onAppear {
-            categoryVM.attempt("Couldn't load your categories.") { try categoryVM.load() }
-        }
+        .onAppear { store.refresh() }
         .deleteConfirmation($pendingDelete)
-        .errorAlert($categoryVM.errorMessage)
     }
 
     private func confirmDelete(_ category: Category) {
-        pendingDelete = categoryVM.deleteRequest(for: category)
+        pendingDelete = store.deleteRequest(for: category)
     }
 }

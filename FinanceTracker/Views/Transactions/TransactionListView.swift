@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct TransactionListView: View {
-    @Bindable var viewModel: TransactionViewModel
+    @Bindable var store: FinanceStore
     @Bindable var importVM: ImportViewModel
     @State private var isPresentingAdd = false
     @State private var isPresentingImport = false
@@ -9,21 +9,21 @@ struct TransactionListView: View {
 
     var body: some View {
         List {
-            if !viewModel.accounts.isEmpty {
+            if !store.accounts.isEmpty {
                 accountFilterPicker
             }
 
-            if viewModel.filteredTransactions.isEmpty {
+            if store.filteredTransactions.isEmpty {
                 ContentUnavailableView(
                     "No Transactions",
                     systemImage: "tray",
-                    description: Text(viewModel.searchText.isEmpty
+                    description: Text(store.searchText.isEmpty
                                       ? "Tap + to add your first transaction"
-                                      : "No results for \"\(viewModel.searchText)\"")
+                                      : "No results for \"\(store.searchText)\"")
                 )
             } else {
-                DeletableSection(nil, items: viewModel.filteredTransactions,
-                                 onDelete: { pendingDelete = viewModel.deleteRequest(for: $0) }) { tx in
+                DeletableSection(nil, items: store.filteredTransactions,
+                                 onDelete: { pendingDelete = store.deleteRequest(for: $0) }) { tx in
                     NavigationLink {
                         TransactionDetailView(transaction: tx)
                     } label: {
@@ -32,7 +32,7 @@ struct TransactionListView: View {
                 }
             }
         }
-        .searchable(text: $viewModel.searchText, prompt: "Search payee")
+        .searchable(text: $store.searchText, prompt: "Search payee")
         .navigationTitle("Transactions")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -45,7 +45,7 @@ struct TransactionListView: View {
             }
         }
         .sheet(isPresented: $isPresentingAdd) {
-            AddTransactionSheet(viewModel: viewModel)
+            AddTransactionSheet(store: store)
         }
         .sheet(isPresented: $isPresentingImport) {
             ImportSheet(viewModel: importVM)
@@ -53,17 +53,16 @@ struct TransactionListView: View {
         }
         .onAppear { loadTransactions() }
         .deleteConfirmation($pendingDelete)
-        .errorAlert($viewModel.errorMessage)
     }
 
     private func loadTransactions() {
-        viewModel.attempt("Couldn't load your transactions.") { try viewModel.load() }
+        store.refresh()
     }
 
     private var accountFilterPicker: some View {
-        Picker("Account", selection: $viewModel.selectedAccount) {
+        Picker("Account", selection: $store.filterAccount) {
             Text("All accounts").tag(nil as Account?)
-            ForEach(viewModel.accounts) { account in
+            ForEach(store.accounts) { account in
                 Text(account.name).tag(account as Account?)
             }
         }

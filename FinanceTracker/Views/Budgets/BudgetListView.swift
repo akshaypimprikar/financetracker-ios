@@ -3,8 +3,7 @@ import SwiftUI
 struct BudgetListView: View {
     private static let monthChangeDebounce: Duration = .milliseconds(150)
 
-    @Bindable var viewModel: BudgetViewModel
-    @Bindable var categoryVM: CategoryViewModel
+    @Bindable var store: FinanceStore
     @State private var isPresentingAdd = false
     @State private var loadTask: Task<Void, Never>?
     @State private var pendingDelete: DeleteRequest?
@@ -14,11 +13,11 @@ struct BudgetListView: View {
             Section {
                 DatePicker(
                     "Month",
-                    selection: $viewModel.selectedMonth,
+                    selection: $store.budgetMonth,
                     displayedComponents: .date
                 )
                 .datePickerStyle(.compact)
-                .onChange(of: viewModel.selectedMonth) {
+                .onChange(of: store.budgetMonth) {
                     loadTask?.cancel()
                     loadTask = Task {
                         try? await Task.sleep(for: Self.monthChangeDebounce)
@@ -28,19 +27,19 @@ struct BudgetListView: View {
                 }
             }
 
-            if viewModel.budgets.isEmpty {
+            if store.budgets.isEmpty {
                 ContentUnavailableView(
                     "No Budgets",
                     systemImage: "target",
                     description: Text("Tap + to set a budget for a category")
                 )
             } else {
-                DeletableSection(title: "This month", items: viewModel.budgets, id: \.0.id,
-                                 onDelete: { pendingDelete = viewModel.deleteRequest(for: $0.0) }) { item in
+                DeletableSection(title: "This month", items: store.budgets, id: \.0.id,
+                                 onDelete: { pendingDelete = store.deleteRequest(for: $0.0) }) { item in
                     NavigationLink {
-                        BudgetDetailView(budget: item.0, progress: item.1, viewModel: viewModel)
+                        BudgetDetailView(budget: item.0, progress: item.1, store: store)
                     } label: {
-                        BudgetRow(budget: item.0, progress: item.1, currency: viewModel.currency)
+                        BudgetRow(budget: item.0, progress: item.1, currency: store.budgetCurrency)
                     }
                 }
             }
@@ -53,17 +52,16 @@ struct BudgetListView: View {
             }
         }
         .sheet(isPresented: $isPresentingAdd) {
-            AddBudgetSheet(viewModel: viewModel, categoryVM: categoryVM)
+            AddBudgetSheet(store: store)
         }
         .onAppear { loadBudgets() }
         .onDisappear { loadTask?.cancel() }
         .deleteConfirmation($pendingDelete)
-        .errorAlert($viewModel.errorMessage)
     }
 
     /// Shared by the debounced month-change reload and the initial `onAppear` load.
     private func loadBudgets() {
-        viewModel.attempt("Couldn't load your budgets.") { try viewModel.load() }
+        store.refresh()
     }
 }
 

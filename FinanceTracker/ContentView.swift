@@ -11,12 +11,8 @@ struct ContentView: View {
 }
 
 struct FinanceTrackerTabView: View {
-    @State private var accountVM: AccountViewModel
-    @State private var transactionVM: TransactionViewModel
-    @State private var dashboardVM: DashboardViewModel
-    @State private var budgetVM: BudgetViewModel
+    @State private var store: FinanceStore
     @State private var importVM: ImportViewModel
-    @State private var categoryVM: CategoryViewModel
     @State private var selectedTab: Int
 
     /// Screenshot tooling only: `--starttab=<name>` picks the initially
@@ -34,38 +30,19 @@ struct FinanceTrackerTabView: View {
     }
 
     init(modelContext: ModelContext, importWriter: any TransactionImportWriting) {
-        let accountRepo      = SwiftDataAccountRepository(context: modelContext)
-        let transactionRepo  = SwiftDataTransactionRepository(context: modelContext)
-        let categoryRepo     = SwiftDataCategoryRepository(context: modelContext)
-        let budgetRepo       = SwiftDataBudgetRepository(context: modelContext)
-        let importRecordRepo = SwiftDataImportRecordRepository(context: modelContext)
+        let accountRepo  = SwiftDataAccountRepository(context: modelContext)
+        let categoryRepo = SwiftDataCategoryRepository(context: modelContext)
 
-        _accountVM = State(wrappedValue: AccountViewModel(
+        _store = State(wrappedValue: FinanceStore(
             accountRepo: accountRepo,
-            transactionRepo: transactionRepo
-        ))
-        _transactionVM = State(wrappedValue: TransactionViewModel(
-            transactionRepo: transactionRepo,
-            accountRepo: accountRepo,
-            categoryRepo: categoryRepo
-        ))
-        _dashboardVM = State(wrappedValue: DashboardViewModel(
-            accountRepo: accountRepo,
-            transactionRepo: transactionRepo,
-            budgetRepo: budgetRepo
-        ))
-        _budgetVM = State(wrappedValue: BudgetViewModel(
-            budgetRepo: budgetRepo,
-            transactionRepo: transactionRepo,
-            categoryRepo: categoryRepo
+            transactionRepo: SwiftDataTransactionRepository(context: modelContext),
+            categoryRepo: categoryRepo,
+            budgetRepo: SwiftDataBudgetRepository(context: modelContext)
         ))
         _importVM = State(wrappedValue: ImportViewModel(
             accountRepo: accountRepo,
-            importRecordRepo: importRecordRepo,
+            importRecordRepo: SwiftDataImportRecordRepository(context: modelContext),
             importWriter: importWriter,
-            categoryRepo: categoryRepo
-        ))
-        _categoryVM = State(wrappedValue: CategoryViewModel(
             categoryRepo: categoryRepo
         ))
         _selectedTab = State(wrappedValue: FinanceTrackerTabView.initialTab())
@@ -74,51 +51,58 @@ struct FinanceTrackerTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                DashboardView(viewModel: dashboardVM)
+                DashboardView(store: store)
             }
             .tabItem { Label("Dashboard", systemImage: "chart.bar.fill") }
             .tag(0)
 
             NavigationStack {
-                TransactionListView(viewModel: transactionVM, importVM: importVM)
+                TransactionListView(store: store, importVM: importVM)
             }
             .tabItem { Label("Transactions", systemImage: "arrow.up.arrow.down") }
             .tag(1)
 
             NavigationStack {
-                BudgetListView(viewModel: budgetVM, categoryVM: categoryVM)
+                BudgetListView(store: store)
             }
             .tabItem { Label("Budgets", systemImage: "target") }
             .tag(2)
 
             NavigationStack {
-                AccountListView(viewModel: accountVM)
+                AccountListView(store: store)
             }
             .tabItem { Label("Accounts", systemImage: "building.columns.fill") }
             .tag(3)
 
             NavigationStack {
-                SettingsView(categoryVM: categoryVM)
+                SettingsView(store: store)
             }
             .tabItem { Label("Settings", systemImage: "gear") }
             .tag(4)
         }
+        // The one alert for a failed load or delete, and for a saved change that couldn't be re-read.
+        .errorAlert($store.errorMessage)
         .task {
-            let reloadAfterDelete = { [transactionVM, dashboardVM, budgetVM, importVM] in
-                try? transactionVM.load()
-                try? dashboardVM.load()
-                try? budgetVM.load()
-                try? importVM.load()
+            // A delete can remove the account or category the import screen holds.
+            store.onChange = { [importVM] in reloadImportLists(importVM) }
+            store.refresh()
+            reloadImportLists(importVM)
+        }
+        .task {
+            // Saves on other contexts (the CSV import actor saves once per chunk) reach the
+            // store only through this notification.
+            for await _ in NotificationCenter.default.notifications(named: ModelContext.didSave) {
+                store.scheduleReload()
             }
-            accountVM.onAccountDeleted = reloadAfterDelete
-            categoryVM.onDeleted = reloadAfterDelete
-            budgetVM.onDeleted = { [dashboardVM] in try? dashboardVM.load() }
-            try? accountVM.load()
-            try? transactionVM.load()
-            try? dashboardVM.load()
-            try? budgetVM.load()
-            try? importVM.load()
-            try? categoryVM.load()
+        }
+    }
+
+    private func reloadImportLists(_ importVM: ImportViewModel) {
+        do {
+            try importVM.load()
+        } catch {
+            // Nothing shown while the import sheet is closed reads these lists, and ImportSheet
+            // loads them again, reporting a failure, each time it opens.
         }
     }
 }

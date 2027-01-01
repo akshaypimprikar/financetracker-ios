@@ -4,7 +4,7 @@ import Charts
 struct BudgetDetailView: View {
     let budget: Budget
     let progress: BudgetProgress
-    let viewModel: BudgetViewModel
+    let store: FinanceStore
 
     @State private var spendingData: [MonthlySpendingPoint] = []
 
@@ -26,19 +26,19 @@ struct BudgetDetailView: View {
                 HStack {
                     Text("Spent")
                     Spacer()
-                    Text(progress.spent, format: .currency(code: viewModel.currency))
+                    Text(progress.spent, format: .currency(code: store.budgetCurrency))
                         .bold()
                         .foregroundStyle(progress.isOverBudget ? Theme.Colors.destructive : .primary)
                 }
                 HStack {
                     Text("Limit")
                     Spacer()
-                    Text(progress.limit, format: .currency(code: viewModel.currency))
+                    Text(progress.limit, format: .currency(code: store.budgetCurrency))
                 }
                 HStack {
                     Text("Remaining")
                     Spacer()
-                    Text(progress.remaining, format: .currency(code: viewModel.currency))
+                    Text(progress.remaining, format: .currency(code: store.budgetCurrency))
                         .foregroundStyle(progress.remaining < 0 ? Theme.Colors.destructive : Theme.Colors.positive)
                 }
                 ProgressView(value: min(progress.percentUsed, 1.0))
@@ -67,7 +67,7 @@ struct BudgetDetailView: View {
         }
         .navigationTitle(budget.category.name)
         .onAppear {
-            spendingData = viewModel.monthlySpendingHistory(for: budget.category)
+            spendingData = store.spendingHistory(for: budget.category)
         }
     }
 }

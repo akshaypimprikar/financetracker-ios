@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AddAccountSheet: View {
-    @Bindable var viewModel: AccountViewModel
+    let store: FinanceStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
@@ -54,7 +54,7 @@ struct AddAccountSheet: View {
                     Button("Add") {
                         guard let enteredBalance else { return }
                         do {
-                            try viewModel.addAccount(
+                            try store.addAccount(
                                 name: name, type: type, currency: currency,
                                 colorHex: colorHex, icon: icon,
                                 openingBalance: type.openingBalance(entered: enteredBalance)
