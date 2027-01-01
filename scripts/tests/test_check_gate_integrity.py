@@ -169,7 +169,7 @@ class GateIntegrityPathTests(unittest.TestCase):
             "refactor: remove Foo\n\nFoo has no callers.\n\n"
             "Removed-test: Tests/FooTests.swift (Foo is removed)\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("1 test file(s) removed by a Removed-test trailer: Tests/FooTests.swift (Foo is removed)", r.stdout)
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: 'Tests/FooTests.swift': 'Foo is removed'", r.stdout)
 
     def delete_colliding_tests_with_message(self, message):
         # One deleted path plus " (" is the start of the other.
@@ -188,7 +188,7 @@ class GateIntegrityPathTests(unittest.TestCase):
             "refactor: remove old\n\nRemoved-test: Tests/FooTests.swift (old).swift (gone)\n")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("deleted rather than fixed: Tests/FooTests.swift —", r.stdout)
-        self.assertIn("1 test file(s) removed by a Removed-test trailer: Tests/FooTests.swift (old).swift (gone)\n",
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: 'Tests/FooTests.swift (old).swift': 'gone'\n",
                       r.stdout)
 
     def test_a_trailer_for_each_colliding_path_exempts_both(self):
@@ -197,8 +197,8 @@ class GateIntegrityPathTests(unittest.TestCase):
             "Removed-test: Tests/FooTests.swift (Foo is removed)\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("2 test file(s) removed by a Removed-test trailer: ", r.stdout)
-        self.assertIn("Tests/FooTests.swift (Foo is removed)", r.stdout)
-        self.assertIn("Tests/FooTests.swift (old).swift (gone)", r.stdout)
+        self.assertIn("'Tests/FooTests.swift': 'Foo is removed'", r.stdout)
+        self.assertIn("'Tests/FooTests.swift (old).swift': 'gone'", r.stdout)
 
     def test_trailer_for_a_path_holding_parentheses_passes(self):
         self.write("Tests (old)/Foo (2)Tests.swift", "// test\n")
@@ -210,7 +210,30 @@ class GateIntegrityPathTests(unittest.TestCase):
             "refactor: remove Foo\n\nRemoved-test: Tests (old)/Foo (2)Tests.swift (Foo is removed)\n")
         r = self.run_script("feature/x")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Tests (old)/Foo (2)Tests.swift (Foo is removed)", r.stdout)
+        self.assertIn("'Tests (old)/Foo (2)Tests.swift': 'Foo is removed'", r.stdout)
+
+    def test_report_quotes_the_path_a_trailer_declares(self):
+        # A trailer for an undeleted longer path declares the deleted shorter one; the
+        # report must show which path it counted, not echo the trailer.
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m",
+            "refactor: remove\n\nRemoved-test: Tests/FooTests.swift (old).swift (gone)\n")
+        r = self.run_script("feature/x")
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: "
+                      "'Tests/FooTests.swift': 'old).swift (gone'", r.stdout)
+
+    def test_newest_trailer_for_a_path_gives_the_reason(self):
+        r = self.delete_test_with_message(
+            "refactor: remove Foo\n\nRemoved-test: Tests/FooTests.swift (first reason)\n")
+        git(self.dir, "commit", "-q", "--allow-empty", "-m",
+            "docs: reason\n\nRemoved-test: Tests/FooTests.swift (newer reason)\n")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("'Tests/FooTests.swift': 'newer reason'", r.stdout)
 
     def test_trailer_for_another_path_does_not_exempt(self):
         r = self.delete_test_with_message(
