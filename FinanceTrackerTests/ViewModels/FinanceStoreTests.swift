@@ -353,6 +353,28 @@ struct FinanceStoreTests {
         #expect(store.accounts.map(\.name) == ["Checking", "Imported"])
     }
 
+    @Test func aFailedReloadAfterAnImportSaveWaitsForTheNextRefreshToSaySo() async throws {
+        let ctx = ModelContext(try makeContainer())
+        ctx.insert(Account(name: "Checking", type: .checking))
+        try ctx.save()
+        let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
+        let store = makeStore(ctx, accounts: accounts)
+        try store.load()
+        accounts.failFetch = true
+        let fetchesBefore = accounts.fetchCount
+
+        store.scheduleReload()
+        for _ in 0..<50 where accounts.fetchCount == fetchesBefore { await Task.yield() }
+
+        #expect(accounts.fetchCount == fetchesBefore + 1)
+        #expect(store.errorMessage == nil)
+        #expect(store.accounts.map(\.name) == ["Checking"])
+
+        store.refresh()
+
+        #expect(store.errorMessage != nil)
+    }
+
     @Test func aFailedMonthChangeGoesBackToTheMonthShown() throws {
         let ctx = ModelContext(try makeContainer())
         let checking = Account(name: "Checking", type: .checking)
