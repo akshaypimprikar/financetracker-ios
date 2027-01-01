@@ -1171,3 +1171,9 @@
 **Rule violated:** no formal rule, caught in review
 **File:** `scripts/check_gate_integrity.py:487`
 **Caught by:** this review (`Round confirm`)
+
+## 2027-01-01 — PR#242 — Skipping added files gone at HEAD let moved or renamed tests-after files pass Gate 9
+**What was wrong:** Gate 9 dropped every added path missing at HEAD, but a moved or renamed file's new path is an `R`, not an `A`, so a tests-after file that was later moved, renamed, or deleted and re-added elsewhere was never checked; repeats the PR#240 case (code exempted while it still exists elsewhere).
+**Rule violated:** no formal rule, caught in review
+**File:** `scripts/check_tdd_commit_order.py:149`
+**Caught by:** this review
