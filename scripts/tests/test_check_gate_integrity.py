@@ -182,6 +182,35 @@ class GateIntegrityPathTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift, Tests/Helper.swift, Tests/HelperTests.swift", r.stdout)
 
+    def test_test_deleted_when_its_file_moved_fails(self):
+        # Foo.swift still exists at HEAD, under another folder: its code wasn't removed.
+        self.write("Sources/Foo.swift", "let x = 1\n")
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Sources/Foo.swift"))
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        # Rewritten while moved, so git sees a delete and an add rather than a rename.
+        self.write("Sources/Moved/Foo.swift", "struct Foo {\n    var total = 2\n    var name = \"\"\n}\n")
+        self.commit("move Foo, drop its test")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_test_deleted_with_a_same_named_file_elsewhere_fails(self):
+        # A Foo.swift deleted in one module doesn't excuse FooTests while another Foo.swift stays.
+        self.write("ModuleA/Foo.swift", "let x = 1\n")
+        self.write("ModuleB/Foo.swift", "let y = 1\n")
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "ModuleA/Foo.swift"))
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        self.commit("delete one Foo and the test")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
     def test_clean_change_passes(self):
         self.branch("feature/x")
         self.write("Sources/App.swift", "let x = 1\n")
