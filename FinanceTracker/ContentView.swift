@@ -14,6 +14,7 @@ struct FinanceTrackerTabView: View {
     @State private var store: FinanceStore
     @State private var importVM: ImportViewModel
     @State private var selectedTab: Int
+    private let modelContext: ModelContext
 
     /// Screenshot tooling only: `--starttab=<name>` picks the initially
     /// selected tab so each screen can be captured with a fresh launch
@@ -30,6 +31,7 @@ struct FinanceTrackerTabView: View {
     }
 
     init(modelContext: ModelContext, importWriter: any TransactionImportWriting) {
+        self.modelContext = modelContext
         let accountRepo  = SwiftDataAccountRepository(context: modelContext)
         let categoryRepo = SwiftDataCategoryRepository(context: modelContext)
 
@@ -90,10 +92,11 @@ struct FinanceTrackerTabView: View {
         }
         .task {
             // Saves on other contexts (the CSV import actor saves once per chunk) reach the
-            // store only through this notification.
-            for await _ in NotificationCenter.default.notifications(named: ModelContext.didSave) {
-                store.scheduleReload()
-            }
+            // store only through this notification. Main-context saves are skipped: the store's own
+            // writes reload already, and the import screen's (new categories, the import record)
+            // reload when ImportSheet closes.
+            await store.reloadOnSaves(NotificationCenter.default.notifications(named: ModelContext.didSave),
+                                      skipping: modelContext)
         }
     }
 

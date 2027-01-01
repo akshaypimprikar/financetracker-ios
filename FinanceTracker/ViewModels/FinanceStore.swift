@@ -16,7 +16,7 @@ struct CategorySpending: Identifiable {
 }
 
 /// Everything the tabs show, read from the repositories in one `load()`. Its own writes reload
-/// right away; a save made elsewhere (the CSV import actor) calls `scheduleReload()`.
+/// right away; a save made in another context (the CSV import actor) reaches `reloadOnSaves`.
 @Observable
 final class FinanceStore {
     /// A failed load, a failed delete, or a saved change that couldn't be re-read. One alert shows it.
@@ -52,7 +52,6 @@ final class FinanceStore {
 
     @ObservationIgnored private var balances: [UUID: Decimal] = [:]
     @ObservationIgnored private var fetched = Fetched()
-    @ObservationIgnored private var isWriting = false
     @ObservationIgnored private var pendingReload: Task<Void, Never>?
 
     private let accountRepo: any AccountRepositoryProtocol
@@ -82,6 +81,8 @@ final class FinanceStore {
 
     /// What the repositories returned; everything published is derived from it.
     private struct Fetched {
+        /// The Budgets tab month `budgets` was fetched for.
+        var budgetMonth: Date = FinanceStore.startOfMonth(.now)
         var accounts: [Account] = []
         var transactions: [Transaction] = []
         var categories: [Category] = []
@@ -92,6 +93,7 @@ final class FinanceStore {
     /// Fetches everything first, then publishes: a fetch that throws changes nothing shown.
     func load() throws {
         let next = Fetched(
+            budgetMonth: budgetMonth,
             accounts: try accountRepo.fetchAll(),
             transactions: try transactionRepo.fetchAll(),
             categories: try categoryRepo.fetchAll(),
@@ -107,6 +109,8 @@ final class FinanceStore {
         do {
             try load()
         } catch {
+            // The month picker goes back to the month whose budgets are still shown.
+            if budgetMonth != fetched.budgetMonth { budgetMonth = fetched.budgetMonth }
             // Lists may still hold models the saved change removed; reading one traps.
             publish(withoutRemoved(fetched))
             errorMessage = afterSave
@@ -115,10 +119,17 @@ final class FinanceStore {
         }
     }
 
-    /// For saves made in another context. A burst of saves (one per import chunk) reloads once,
-    /// and the store's own saves, which reload already, are skipped.
+    /// Reloads after each save in `saves` made by a context other than `own`: the store's own
+    /// writes, all made in `own`, reload already.
+    func reloadOnSaves(_ saves: some AsyncSequence<Notification, Never>, skipping own: AnyObject) async {
+        for await save in saves where (save.object as AnyObject?) !== own {
+            scheduleReload()
+        }
+    }
+
+    /// For saves made in another context. A burst of saves (one per import chunk) reloads once.
     func scheduleReload() {
-        guard !isWriting, pendingReload == nil else { return }
+        guard pendingReload == nil else { return }
         pendingReload = Task { [weak self] in
             await Task.yield()
             self?.pendingReload = nil
@@ -128,6 +139,7 @@ final class FinanceStore {
 
     private func withoutRemoved(_ f: Fetched) -> Fetched {
         Fetched(
+            budgetMonth: f.budgetMonth,
             accounts: f.accounts.filter { !$0.isRemovedFromStore },
             transactions: f.transactions.filter { !$0.isRemovedFromStore },
             categories: f.categories.filter { !$0.isRemovedFromStore },
@@ -156,7 +168,7 @@ final class FinanceStore {
             .values.map { CategorySpending(category: $0[0].category!, amount: budgetCalc.totalSpent(transactions: $0)) }
         thisMonthBudgets = progress(of: f.thisMonthBudgets, in: thisMonth, transactions: f.transactions)
 
-        budgets = progress(of: f.budgets, in: Self.monthRange(budgetMonth), transactions: f.transactions)
+        budgets = progress(of: f.budgets, in: Self.monthRange(f.budgetMonth), transactions: f.transactions)
         let budgetedIDs = Set(f.budgets.map(\.category.id))
         unbudgetedCategories = f.categories.filter { !budgetedIDs.contains($0.id) }
     }
@@ -293,8 +305,6 @@ final class FinanceStore {
 
     /// Runs one save or delete, then re-reads everything. Throws only when `change` throws.
     private func write(_ change: () throws -> Void) throws {
-        isWriting = true
-        defer { isWriting = false }
         // Once the change is saved, the import screen must hear of it even if the re-read fails.
         var saved = false
         defer { if saved { onChange?() } }
