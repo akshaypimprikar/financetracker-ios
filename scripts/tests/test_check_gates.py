@@ -296,6 +296,26 @@ class CheckGatesTests(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("test file FinanceTrackerTests/Services/NewThingTests.swift committed AFTER implementation", out)
 
+    def test_file_added_then_deleted_on_the_branch_is_not_checked(self):
+        # FinanceTracker PR 2: DeleteRequest.swift was added, then folded into another file and
+        # deleted; a file that is gone at HEAD has no RED/GREEN order left to check.
+        self.commit({"App/Services/Gone.swift": "struct Gone {}\n"}, "green")
+        self.commit({"FinanceTrackerTests/Services/GoneTests.swift": "final class GoneTests {}\n"}, "tests later")
+        os.remove(os.path.join(self.repo, "App/Services/Gone.swift"))
+        self.commit({}, "fold Gone into another file")
+        rc, summary, out = self.run_gates("--only", "9")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("Gone.swift", out)
+
+    def test_file_added_then_edited_is_still_checked(self):
+        # Only files gone at HEAD are skipped: a later edit must not hide a tests-after order.
+        self.commit({"App/Services/Kept.swift": "struct Kept {}\n"}, "green")
+        self.commit({"FinanceTrackerTests/Services/KeptTests.swift": "final class KeptTests {}\n"}, "tests later")
+        self.commit({"App/Services/Kept.swift": "struct Kept { let x = 1 }\n"}, "edit")
+        rc, summary, out = self.run_gates("--only", "9")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Kept.swift — test file FinanceTrackerTests/Services/KeptTests.swift committed AFTER", out)
+
     def test_ambiguous_same_named_tests_fail(self):
         self.commit({"FinanceTrackerTests/Acceptance/NewThingTests.swift": "final class NewThingTests {}\n",
                      "FinanceTrackerTests/Beta/NewThingTests.swift": "final class NewThingTests {}\n"}, "red")
