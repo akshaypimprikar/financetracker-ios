@@ -296,6 +296,92 @@ class CheckGatesTests(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("test file FinanceTrackerTests/Services/NewThingTests.swift committed AFTER implementation", out)
 
+    def test_file_added_then_deleted_on_the_branch_is_not_checked(self):
+        # FinanceTracker PR 2: DeleteRequest.swift was added, then folded into another file and
+        # deleted; a file that is gone at HEAD has no RED/GREEN order left to check.
+        self.commit({"App/Services/Gone.swift": "struct Gone {}\n"}, "green")
+        self.commit({"FinanceTrackerTests/Services/GoneTests.swift": "final class GoneTests {}\n"}, "tests later")
+        os.remove(os.path.join(self.repo, "App/Services/Gone.swift"))
+        self.commit({}, "fold Gone into another file")
+        rc, summary, out = self.run_gates("--only", "9")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("Gone.swift", out)
+
+    def test_file_added_then_edited_is_still_checked(self):
+        # Only files gone at HEAD are skipped: a later edit must not hide a tests-after order.
+        self.commit({"App/Services/Kept.swift": "struct Kept {}\n"}, "green")
+        self.commit({"FinanceTrackerTests/Services/KeptTests.swift": "final class KeptTests {}\n"}, "tests later")
+        self.commit({"App/Services/Kept.swift": "struct Kept { let x = 1 }\n"}, "edit")
+        rc, summary, out = self.run_gates("--only", "9")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Kept.swift — test file FinanceTrackerTests/Services/KeptTests.swift committed AFTER", out)
+
+    def commit_tests_after_then(self, change):
+        self.commit({"App/Services/Foo.swift": "struct Foo {\n    let a = 1\n    let b = 2\n}\n"}, "green")
+        self.commit({"FinanceTrackerTests/Services/FooTests.swift": "final class FooTests {}\n"}, "tests later")
+        change()
+        return self.run_gates("--only", "9")
+
+    def test_file_moved_after_tests_after_is_still_checked(self):
+        # PR #242 round 1: the moved file's new path is an R, not an A, so skipping the gone
+        # old path let a tests-after file pass.
+        def move():
+            os.makedirs(os.path.join(self.repo, "App/Services/Sub"))
+            git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Sub/Foo.swift")
+            self.commit({}, "move")
+        rc, summary, out = self.commit_tests_after_then(move)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
+    def test_file_renamed_after_tests_after_is_still_checked(self):
+        def rename():
+            git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Bar.swift")
+            self.commit({}, "rename")
+        rc, summary, out = self.commit_tests_after_then(rename)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
+    def test_file_renamed_in_a_merge_commit_is_still_checked(self):
+        # PR #242 round 2: a plain `git show` prints no renames for a merge commit.
+        def rename_in_merge():
+            git(self.repo, "checkout", "-q", "-b", "side")
+            self.commit({"README.md": "side\n"}, "side change")
+            git(self.repo, "checkout", "-q", "chore/x")
+            git(self.repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+            git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Bar.swift")
+            git(self.repo, "commit", "-q", "-m", "merge side, renaming Foo")
+        rc, summary, out = self.commit_tests_after_then(rename_in_merge)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
+    def test_file_re_added_under_a_middle_name_of_its_renames_is_still_checked(self):
+        # PR #242 confirm: Foo -> Bar -> Baz (in a merge), Baz deleted, Bar re-added; every name
+        # the file had counts, not only the first and the last.
+        def chain():
+            git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Bar.swift")
+            self.commit({}, "rename to Bar")
+            git(self.repo, "checkout", "-q", "-b", "side")
+            self.commit({"README.md": "side\n"}, "side change")
+            git(self.repo, "checkout", "-q", "chore/x")
+            git(self.repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+            git(self.repo, "mv", "App/Services/Bar.swift", "App/Services/Baz.swift")
+            git(self.repo, "commit", "-q", "-m", "merge side, renaming Bar")
+            os.remove(os.path.join(self.repo, "App/Services/Baz.swift"))
+            self.commit({}, "delete Baz")
+            self.commit({"App/Services/Other/Bar.swift": "struct Bar { let z = 9 }\n"}, "re-add Bar")
+        rc, summary, out = self.commit_tests_after_then(chain)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
+    def test_file_deleted_and_re_added_elsewhere_is_still_checked(self):
+        def readd():
+            os.remove(os.path.join(self.repo, "App/Services/Foo.swift"))
+            self.commit({}, "delete")
+            self.commit({"App/Services/Other/Foo.swift": "struct Foo { let c = 3 }\n"}, "re-add")
+        rc, summary, out = self.commit_tests_after_then(readd)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
     def test_ambiguous_same_named_tests_fail(self):
         self.commit({"FinanceTrackerTests/Acceptance/NewThingTests.swift": "final class NewThingTests {}\n",
                      "FinanceTrackerTests/Beta/NewThingTests.swift": "final class NewThingTests {}\n"}, "red")
