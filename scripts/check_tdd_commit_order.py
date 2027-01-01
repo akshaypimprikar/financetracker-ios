@@ -100,6 +100,13 @@ def added_files(sha):
     return [line for line in out.splitlines() if line]
 
 
+def renamed_files(sha):
+    """{old path: new path} for the files this commit renamed or moved."""
+    out = run(*GIT_BASE_ARGS, "show", "-M", "--diff-filter=R", "--name-status", "--pretty=format:", sha)
+    fields = [line.split("\t") for line in out.splitlines() if line]
+    return {f[1]: f[2] for f in fields if len(f) == 3}
+
+
 def all_test_files():
     out = run(*GIT_BASE_ARGS, "ls-tree", "-r", "--name-only", "HEAD", "--", TEST_ROOT)
     return [line for line in out.splitlines() if line]
@@ -143,10 +150,23 @@ for path in all_test_files():
 
 first_added_index = {}
 added_per_commit = []
-# A file added and then deleted again on this branch has no RED/GREEN order left to check.
+# A file added and then deleted again on this branch has no RED/GREEN order left to check. It still
+# counts as there, and is checked under the path it was added at, if a later commit renamed or moved
+# it to a path that exists at HEAD, or if any file at HEAD has its name (deleted and re-added elsewhere).
 at_head = set(run(*GIT_BASE_ARGS, "ls-tree", "-r", "--full-tree", "--name-only", "HEAD").splitlines())
+names_at_head = {p.rsplit("/", 1)[-1] for p in at_head}
+renames_per_commit = [renamed_files(sha) for sha in commits]
+
+
+def still_there(path, added_at):
+    final = path
+    for renames in renames_per_commit[added_at + 1:]:
+        final = renames.get(final, final)
+    return final in at_head or path.rsplit("/", 1)[-1] in names_at_head or final.rsplit("/", 1)[-1] in names_at_head
+
+
 for i, sha in enumerate(commits):
-    files = [f for f in added_files(sha) if f in at_head]
+    files = [f for f in added_files(sha) if still_there(f, i)]
     added_per_commit.append(files)
     for f in files:
         first_added_index.setdefault(f, i)

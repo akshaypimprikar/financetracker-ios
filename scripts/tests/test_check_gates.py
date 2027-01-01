@@ -316,7 +316,7 @@ class CheckGatesTests(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("App/Services/Kept.swift — test file FinanceTrackerTests/Services/KeptTests.swift committed AFTER", out)
 
-    def tests_after_then(self, change):
+    def commit_tests_after_then(self, change):
         self.commit({"App/Services/Foo.swift": "struct Foo {\n    let a = 1\n    let b = 2\n}\n"}, "green")
         self.commit({"FinanceTrackerTests/Services/FooTests.swift": "final class FooTests {}\n"}, "tests later")
         change()
@@ -329,7 +329,7 @@ class CheckGatesTests(unittest.TestCase):
             os.makedirs(os.path.join(self.repo, "App/Services/Sub"))
             git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Sub/Foo.swift")
             self.commit({}, "move")
-        rc, summary, out = self.tests_after_then(move)
+        rc, summary, out = self.commit_tests_after_then(move)
         self.assertEqual(rc, 1, out)
         self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
 
@@ -337,7 +337,7 @@ class CheckGatesTests(unittest.TestCase):
         def rename():
             git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Bar.swift")
             self.commit({}, "rename")
-        rc, summary, out = self.tests_after_then(rename)
+        rc, summary, out = self.commit_tests_after_then(rename)
         self.assertEqual(rc, 1, out)
         self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
 
@@ -346,7 +346,7 @@ class CheckGatesTests(unittest.TestCase):
             os.remove(os.path.join(self.repo, "App/Services/Foo.swift"))
             self.commit({}, "delete")
             self.commit({"App/Services/Other/Foo.swift": "struct Foo { let c = 3 }\n"}, "re-add")
-        rc, summary, out = self.tests_after_then(readd)
+        rc, summary, out = self.commit_tests_after_then(readd)
         self.assertEqual(rc, 1, out)
         self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
 
