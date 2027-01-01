@@ -106,16 +106,23 @@ final class FinanceStore {
     /// Loads and reports a failure instead of throwing. After a saved change, a failed re-read
     /// must not read as a failed save: that invites a retry that stores the change twice.
     func refresh(afterSave: Bool = false) {
+        guard !reload() else { return }
+        errorMessage = afterSave
+            ? "Your change was saved, but this screen couldn't be refreshed. Switch tabs to see it."
+            : "Couldn't load your data."
+    }
+
+    /// Loads; if that fails, keeps showing what was loaded last. Returns whether the load worked.
+    private func reload() -> Bool {
         do {
             try load()
+            return true
         } catch {
             // The month picker goes back to the month whose budgets are still shown.
             if budgetMonth != fetched.budgetMonth { budgetMonth = fetched.budgetMonth }
             // Lists may still hold models the saved change removed; reading one traps.
             publish(withoutRemoved(fetched))
-            errorMessage = afterSave
-                ? "Your change was saved, but this screen couldn't be refreshed. Switch tabs to see it."
-                : "Couldn't load your data."
+            return false
         }
     }
 
@@ -128,12 +135,14 @@ final class FinanceStore {
     }
 
     /// For saves made in another context. A burst of saves (one per import chunk) reloads once.
+    /// A failure isn't shown: those saves come from an import, and the tab-root alert would close
+    /// ImportSheet, which cancels the import. Closing the sheet refreshes and reports it then.
     func scheduleReload() {
         guard pendingReload == nil else { return }
         pendingReload = Task { [weak self] in
             await Task.yield()
             self?.pendingReload = nil
-            self?.refresh(afterSave: true)
+            _ = self?.reload()
         }
     }
 
