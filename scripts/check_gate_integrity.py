@@ -483,10 +483,12 @@ if deleted_tests:
     declared = {}
     log = run("git", "log", "-z", "--format=%(trailers:key=Removed-test,valueonly,unfold)",
               f"{BASE_REF}..HEAD")
-    for value in log.replace("\0", "\n").splitlines():
-        m = re.fullmatch(r"(.+?) \((.*\S.*)\)", value.strip())
-        if m:
-            declared[m.group(1)] = m.group(2)
+    values = [v.strip() for v in log.replace("\0", "\n").splitlines()]
+    # Matched per deleted path, not split at the first " (": a path may hold one itself.
+    for p in deleted_tests:
+        for value in values:
+            if value.startswith(p + " (") and value.endswith(")") and value[len(p) + 2:-1].strip():
+                declared[p] = value[len(p) + 2:-1]
     removed = [p for p in deleted_tests if p in declared]
     if removed:
         print("Test file(s) removed by a Removed-test trailer: "
