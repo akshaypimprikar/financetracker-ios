@@ -141,6 +141,47 @@ class GateIntegrityPathTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn(":(top)Q.swift: new suppression marker", r.stdout)
 
+    def test_deleted_test_fails(self):
+        self.write("Sources/Foo.swift", "let x = 1\n")
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        self.commit("delete the test only")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift", r.stdout)
+
+    def test_test_deleted_with_the_file_it_tests_passes(self):
+        # Removing code removes its tests: FooTests.swift goes with Foo.swift, test_bar.py with bar.py.
+        self.write("Sources/Foo.swift", "let x = 1\n")
+        self.write("Tests/Unit/FooTests.swift", "// test\n")
+        self.write("scripts/bar.py", "x = 1\n")
+        self.write("scripts/tests/test_bar.py", "# test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        for rel in ["Sources/Foo.swift", "Tests/Unit/FooTests.swift", "scripts/bar.py", "scripts/tests/test_bar.py"]:
+            os.remove(os.path.join(self.dir, rel))
+        self.commit("remove Foo and bar")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_test_deleted_while_its_file_stays_fails(self):
+        # Another file deleted in the same diff doesn't excuse it; nor does a test of a test.
+        self.write("Sources/Foo.swift", "let x = 1\n")
+        self.write("Sources/Other.swift", "let y = 1\n")
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.write("Tests/HelperTests.swift", "// test\n")
+        self.write("Tests/Helper.swift", "// helper used by tests\n")
+        self.commit("add")
+        self.branch("feature/x")
+        for rel in ["Sources/Other.swift", "Tests/FooTests.swift", "Tests/HelperTests.swift", "Tests/Helper.swift"]:
+            os.remove(os.path.join(self.dir, rel))
+        self.commit("delete")
+        r = self.run_script("feature/x")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Test file(s) deleted rather than fixed: Tests/FooTests.swift, Tests/Helper.swift, Tests/HelperTests.swift", r.stdout)
+
     def test_clean_change_passes(self):
         self.branch("feature/x")
         self.write("Sources/App.swift", "let x = 1\n")
