@@ -160,10 +160,12 @@ renames_per_commit = [renamed_files(sha) for sha in commits]
 
 
 def still_there(path, added_at):
-    final = path
+    # Every name the file had along its renames counts, not only the first and the last.
+    chain = [path]
     for renames in renames_per_commit[added_at + 1:]:
-        final = renames.get(final, final)
-    return final in at_head or path.rsplit("/", 1)[-1] in names_at_head or final.rsplit("/", 1)[-1] in names_at_head
+        if chain[-1] in renames:
+            chain.append(renames[chain[-1]])
+    return chain[-1] in at_head or any(p.rsplit("/", 1)[-1] in names_at_head for p in chain)
 
 
 for i, sha in enumerate(commits):
