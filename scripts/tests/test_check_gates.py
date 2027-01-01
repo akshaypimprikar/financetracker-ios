@@ -316,6 +316,40 @@ class CheckGatesTests(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("App/Services/Kept.swift — test file FinanceTrackerTests/Services/KeptTests.swift committed AFTER", out)
 
+    def tests_after_then(self, change):
+        self.commit({"App/Services/Foo.swift": "struct Foo {\n    let a = 1\n    let b = 2\n}\n"}, "green")
+        self.commit({"FinanceTrackerTests/Services/FooTests.swift": "final class FooTests {}\n"}, "tests later")
+        change()
+        return self.run_gates("--only", "9")
+
+    def test_file_moved_after_tests_after_is_still_checked(self):
+        # PR #242 round 1: the moved file's new path is an R, not an A, so skipping the gone
+        # old path let a tests-after file pass.
+        def move():
+            os.makedirs(os.path.join(self.repo, "App/Services/Sub"))
+            git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Sub/Foo.swift")
+            self.commit({}, "move")
+        rc, summary, out = self.tests_after_then(move)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
+    def test_file_renamed_after_tests_after_is_still_checked(self):
+        def rename():
+            git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Bar.swift")
+            self.commit({}, "rename")
+        rc, summary, out = self.tests_after_then(rename)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
+    def test_file_deleted_and_re_added_elsewhere_is_still_checked(self):
+        def readd():
+            os.remove(os.path.join(self.repo, "App/Services/Foo.swift"))
+            self.commit({}, "delete")
+            self.commit({"App/Services/Other/Foo.swift": "struct Foo { let c = 3 }\n"}, "re-add")
+        rc, summary, out = self.tests_after_then(readd)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
     def test_ambiguous_same_named_tests_fail(self):
         self.commit({"FinanceTrackerTests/Acceptance/NewThingTests.swift": "final class NewThingTests {}\n",
                      "FinanceTrackerTests/Beta/NewThingTests.swift": "final class NewThingTests {}\n"}, "red")
