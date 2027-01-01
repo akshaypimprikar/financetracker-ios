@@ -34,11 +34,11 @@ struct SwiftDataTransactionRepository: TransactionRepositoryProtocol {
 
     func save(_ transaction: Transaction) throws {
         context.insert(transaction)
-        try context.save()
+        try context.saveOrRollback()
     }
 
     func delete(_ transaction: Transaction) throws {
         context.delete(transaction)
-        try context.save()
+        try context.saveOrRollback()
     }
 }

@@ -24,7 +24,7 @@ struct SwiftDataAccountRepository: AccountRepositoryProtocol {
 
     func save(_ account: Account) throws {
         context.insert(account)
-        try context.save()
+        try context.saveOrRollback()
     }
 
     /// `Transaction.toAccount` has no inverse, so SwiftData doesn't clear it when the account goes
@@ -38,7 +38,7 @@ struct SwiftDataAccountRepository: AccountRepositoryProtocol {
             transaction.toAccount = nil
         }
         context.delete(account)
-        try context.save()
+        try context.saveOrRollback()
     }
 
     /// Repairs stores written before `delete` cleared the link. Any property read on a deleted
@@ -50,6 +50,7 @@ struct SwiftDataAccountRepository: AccountRepositoryProtocol {
                 transaction.toAccount = nil
             }
         }
+        // Plain save, not saveOrRollback: rolling back would restore the links that trap.
         if context.hasChanges { try context.save() }
     }
 }

@@ -17,11 +17,11 @@ struct SwiftDataImportRecordRepository: ImportRecordRepositoryProtocol {
 
     func save(_ record: ImportRecord) throws {
         context.insert(record)
-        try context.save()
+        try context.saveOrRollback()
     }
 
     func delete(_ record: ImportRecord) throws {
         context.delete(record)
-        try context.save()
+        try context.saveOrRollback()
     }
 }
