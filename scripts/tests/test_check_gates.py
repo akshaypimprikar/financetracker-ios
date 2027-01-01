@@ -341,6 +341,19 @@ class CheckGatesTests(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
 
+    def test_file_renamed_in_a_merge_commit_is_still_checked(self):
+        # PR #242 round 2: a plain `git show` prints no renames for a merge commit.
+        def rename_in_merge():
+            git(self.repo, "checkout", "-q", "-b", "side")
+            self.commit({"README.md": "side\n"}, "side change")
+            git(self.repo, "checkout", "-q", "chore/x")
+            git(self.repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+            git(self.repo, "mv", "App/Services/Foo.swift", "App/Services/Bar.swift")
+            git(self.repo, "commit", "-q", "-m", "merge side, renaming Foo")
+        rc, summary, out = self.commit_tests_after_then(rename_in_merge)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("App/Services/Foo.swift — test file FinanceTrackerTests/Services/FooTests.swift committed AFTER", out)
+
     def test_file_deleted_and_re_added_elsewhere_is_still_checked(self):
         def readd():
             os.remove(os.path.join(self.repo, "App/Services/Foo.swift"))
