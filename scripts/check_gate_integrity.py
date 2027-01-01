@@ -15,7 +15,9 @@ Flags, via a git diff against the base branch:
      caught through its rename source.
   2. A previously-existing test file deleted rather than fixed. Same
      rename caveat as #1 — a test renamed away rather than deleted outright
-     isn't caught.
+     isn't caught. A test deleted in the same diff as the non-test file it
+     is named after (FooTests.swift with Foo.swift, test_foo.py with
+     foo.py) passes: that is removed code, not a dodged failure.
   3. A new suppression/skip marker introduced in the diff: swiftlint:disable
      and XCTSkip are checked everywhere; a Swift Testing .disabled() trait
      is checked in test files only, since SwiftUI's .disabled(condition)
@@ -218,6 +220,21 @@ def is_test_path(path):
         or bool(TEST_PATH_SEGMENT.search(path))
         or bool(TEST_FILENAME_UNDERSCORE.search(path))
     )
+
+
+def tested_file_name(path):
+    """The file name a test file is named after (FooTests.swift -> Foo.swift,
+    test_foo.py and foo_test.py -> foo.py), or None when the name says nothing."""
+    name = os.path.basename(path)
+    for pattern, replacement in (
+        (r"^(.+?)Tests?\.(swift|py)$", r"\1.\2"),
+        (r"^test_(.+\.py)$", r"\1"),
+        (r"^(.+)_test\.py$", r"\1.py"),
+    ):
+        stripped, n = re.subn(pattern, replacement, name)
+        if n:
+            return stripped
+    return None
 
 
 # git's C-style path quoting (quote.c) under core.quotepath=false: control
@@ -474,6 +491,11 @@ elif branch.startswith("feature/"):
 
 # 2. Previously-existing test files deleted rather than fixed
 deleted_tests = [p for p, s in status_by_path.items() if s == "D" and is_test_path(p)]
+# A test deleted with the file it tests is removed code, not a dodged failure.
+deleted_subjects = {
+    os.path.basename(p) for p, s in status_by_path.items() if s == "D" and not is_test_path(p)
+}
+deleted_tests = [p for p in deleted_tests if tested_file_name(p) not in deleted_subjects]
 if deleted_tests:
     violations.append("Test file(s) deleted rather than fixed: " + ", ".join(deleted_tests))
 
