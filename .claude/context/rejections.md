@@ -1099,3 +1099,45 @@
 **Rule violated:** no formal rule, caught before this review
 **File:** `FinanceTracker/ViewModels/AccountViewModel.swift:74` (now `defer { onAccountDeleted?() }` right after the delete)
 **Caught by:** code-review pass
+
+## 2026-12-31 — PR#239 — File picker showed "couldn't be read" for a cancel and for unscoped readable files
+**What was wrong:** `ImportSheet`'s `fileImporter` handler sent every `.failure` (a `CocoaError.userCancelled` too) and every `startAccessingSecurityScopedResource() == false` to `markFileUnreadable()`, so a cancel or a file that reads without a scope showed the error alert and imported nothing.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/Views/Import/ImportSheet.swift:38` (cancel ignored, read tried either way, stop only after a successful start)
+**Caught by:** code-review pass
+
+## 2026-12-31 — PR#239 — UI test checked the alert was gone right after tapping Cancel
+**What was wrong:** `testAccountDeleteAsksFirstAndCancelKeepsIt` asserted `XCTAssertFalse(alert.exists)` straight after the Cancel tap, racing the dismissal animation.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTrackerUITests/UITestAccountFlowTests.swift:92` (now `waitForNonExistence`)
+**Caught by:** code-review pass
+
+## 2026-12-31 — PR#239 — Category and budget deletes left removed budgets in other view models
+**What was wrong:** Only account deletes reloaded the other view models. Deleting a category (which cascades to its budgets) or a budget left `DashboardViewModel` and `BudgetViewModel` holding removed `Budget` models whose `budget.category` reads trap; repeats the PR#238 row-guard entry.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/ViewModels/CategoryViewModel.swift:36`, `FinanceTracker/ViewModels/BudgetViewModel.swift:96` (now `onDeleted`, wired in `FinanceTracker/ContentView.swift`)
+**Caught by:** manual verification (isolated `/review` judgment pass at b02b822, not posted)
+
+## 2026-12-31 — PR#239 — A saved add or delete was reported as failed when only the re-fetch threw
+**What was wrong:** `add`/`delete` saved and then re-fetched in one `try`, so a failed re-fetch showed "Couldn't save/delete" and kept the Add sheet open, inviting a retry that stored the item twice.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/ViewModels/ShowsErrors.swift:22` (`refreshAfterSave`)
+**Caught by:** manual verification (isolated `/review` judgment pass at b02b822, not posted)
+
+## 2026-12-31 — PR#239 — Budget detail could redraw on a budget deleted with its category
+**What was wrong:** The new Budgets reload after a category delete could redraw an open `BudgetDetailView` on a removed `Budget`, reading `budget.category` (the 2026-12-30 deleted-model trap).
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/Views/Budgets/BudgetDetailView.swift:11` (`Budget.isRemovedFromStore`, "Budget Deleted")
+**Caught by:** code-review pass
+
+## 2026-12-31 — PR#239 — Refresh failure for a category added from New Budget showed only on Settings
+**What was wrong:** `AddCategorySheet` presented from `AddBudgetSheet` reported a failed refresh on `categoryVM.errorMessage`, which only `SettingsView` shows.
+**Rule violated:** no formal rule, caught before this review
+**File:** `FinanceTracker/Views/Budgets/AddBudgetSheet.swift:68`
+**Caught by:** code-review pass
+
+## 2026-12-31 — PR#239 — Budget rows and Dashboard cards read a budget deleted with its category
+**What was wrong:** After `Budget.isRemovedFromStore` guarded only `BudgetDetailView`, `BudgetRow` and `BudgetProgressCard` still read `budget.category` and could redraw before the reload dropped a cascade-deleted budget; repeats the 2026-12-31 incident "Deleting an account with transactions crashed the app" (reload alone did not fix it).
+**Rule violated:** no formal rule, caught in review
+**File:** `FinanceTracker/Views/Budgets/BudgetListView.swift:75`, `FinanceTracker/Views/Dashboard/DashboardView.swift:97`
+**Caught by:** this review

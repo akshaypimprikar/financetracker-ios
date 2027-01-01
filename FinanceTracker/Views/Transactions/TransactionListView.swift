@@ -1,11 +1,11 @@
 import SwiftUI
-import SwiftData
 
 struct TransactionListView: View {
     @Bindable var viewModel: TransactionViewModel
     @Bindable var importVM: ImportViewModel
     @State private var isPresentingAdd = false
     @State private var isPresentingImport = false
+    @State private var pendingDelete: DeleteRequest?
 
     var body: some View {
         List {
@@ -22,17 +22,12 @@ struct TransactionListView: View {
                                       : "No results for \"\(viewModel.searchText)\"")
                 )
             } else {
-                ForEach(viewModel.filteredTransactions) { tx in
+                DeletableSection(nil, items: viewModel.filteredTransactions,
+                                 onDelete: { pendingDelete = viewModel.deleteRequest(for: $0) }) { tx in
                     NavigationLink {
-                        TransactionDetailView(transaction: tx, viewModel: viewModel)
+                        TransactionDetailView(transaction: tx)
                     } label: {
                         TransactionRow(transaction: tx)
-                    }
-                }
-                .onDelete { indexSet in
-                    let txs = viewModel.filteredTransactions
-                    for index in indexSet {
-                        try? viewModel.delete(txs[index])
                     }
                 }
             }
@@ -54,9 +49,15 @@ struct TransactionListView: View {
         }
         .sheet(isPresented: $isPresentingImport) {
             ImportSheet(viewModel: importVM)
-                .onDisappear { try? viewModel.load() }
+                .onDisappear { loadTransactions() }
         }
-        .onAppear { try? viewModel.load() }
+        .onAppear { loadTransactions() }
+        .deleteConfirmation($pendingDelete)
+        .errorAlert($viewModel.errorMessage)
+    }
+
+    private func loadTransactions() {
+        viewModel.attempt("Couldn't load your transactions.") { try viewModel.load() }
     }
 
     private var accountFilterPicker: some View {

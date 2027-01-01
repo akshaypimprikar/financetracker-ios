@@ -2,10 +2,12 @@ import Foundation
 import Observation
 
 @Observable
-final class BudgetViewModel {
+final class BudgetViewModel: ShowsErrors {
     private(set) var budgets: [(Budget, BudgetProgress)] = []
     private(set) var categories: [Category] = []
-    private(set) var loadFailed: Bool = false
+    var errorMessage: String?
+    /// Runs after a delete is saved, so other screens drop the removed budget.
+    @ObservationIgnored var onDeleted: (() -> Void)?
     var selectedMonth: Date = {
         let cal = Calendar.current
         return cal.date(from: cal.dateComponents([.year, .month], from: .now)) ?? .now
@@ -68,17 +70,6 @@ final class BudgetViewModel {
         unbudgetedCategories = fetchedCategories.filter { !budgetedIDs.contains($0.id) }
     }
 
-    /// Sets the load-failure alert state. Callers that previously used `try? load()`
-    /// (silently dropping the error) should call this from their own `catch` instead
-    /// — `load()` itself keeps throwing so its existing callers and tests are unaffected.
-    func markLoadFailed() {
-        loadFailed = true
-    }
-
-    func dismissLoadFailure() {
-        loadFailed = false
-    }
-
     enum BudgetError: Error {
         case duplicateBudget
     }
@@ -91,12 +82,24 @@ final class BudgetViewModel {
         }
         let budget = Budget(monthlyLimit: monthlyLimit, month: month, category: category)
         try budgetRepo.save(budget)
-        try load()
+        refreshAfterSave { try load() }
+    }
+
+    func deleteRequest(for budget: Budget) -> DeleteRequest {
+        DeleteRequest(
+            title: "Delete the \(budget.category.name) budget?",
+            message: "Your transactions stay as they are.",
+            perform: { [self] in attempt("Couldn't delete the budget.") { try delete(budget) } }
+        )
     }
 
     func delete(_ budget: Budget) throws {
         try budgetRepo.delete(budget)
-        try load()
+        // The delete is saved: the Dashboard must reload even if this screen's re-fetch throws.
+        defer { onDeleted?() }
+        if !refreshAfterSave({ try load() }) {
+            budgets.removeAll { $0.0 === budget }
+        }
     }
 
     private(set) var unbudgetedCategories: [Category] = []

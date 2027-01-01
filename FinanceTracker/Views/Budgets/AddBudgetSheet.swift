@@ -8,6 +8,7 @@ struct AddBudgetSheet: View {
     @State private var limitText = ""
     @State private var selectedCategoryID: UUID?
     @State private var isPresentingAddCategory = false
+    @State private var errorMessage: String?
 
     private var canAdd: Bool {
         selectedCategoryID != nil && AmountInput.decimal(from: limitText) != nil
@@ -38,6 +39,7 @@ struct AddBudgetSheet: View {
             }
             .navigationTitle("New Budget")
             .navigationBarTitleDisplayMode(.inline)
+            .errorAlert($errorMessage)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -47,8 +49,12 @@ struct AddBudgetSheet: View {
                         Button("Add") {
                             guard let cat = viewModel.unbudgetedCategories.first(where: { $0.id == selectedCategoryID }),
                                   let limit = AmountInput.decimal(from: limitText) else { return }
-                            try? viewModel.add(category: cat, monthlyLimit: limit)
-                            dismiss()
+                            do {
+                                try viewModel.add(category: cat, monthlyLimit: limit)
+                                dismiss()
+                            } catch {
+                                errorMessage = "Couldn't save the budget. Try again."
+                            }
                         }
                         .disabled(!canAdd)
                         .accessibilityIdentifier("add-budget-confirm")
@@ -60,7 +66,17 @@ struct AddBudgetSheet: View {
             selectedCategoryID = viewModel.unbudgetedCategories.first?.id
         }
         .sheet(isPresented: $isPresentingAddCategory, onDismiss: {
-            try? viewModel.load()
+            // A category saved but not refreshed reports on categoryVM, which only Settings shows:
+            // show it here instead, now that the category sheet is gone.
+            if let message = categoryVM.errorMessage {
+                errorMessage = message
+                categoryVM.errorMessage = nil
+            }
+            do {
+                try viewModel.load()
+            } catch {
+                errorMessage = "Couldn't load your categories. Try again."
+            }
             selectedCategoryID = viewModel.unbudgetedCategories.first?.id
         }) {
             AddCategorySheet(categoryVM: categoryVM)

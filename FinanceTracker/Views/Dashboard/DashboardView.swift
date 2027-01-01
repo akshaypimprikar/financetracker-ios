@@ -48,7 +48,10 @@ struct DashboardView: View {
             .padding(Theme.Spacing.cardPadding)
         }
         .navigationTitle("Dashboard")
-        .onAppear { try? viewModel.load() }
+        .onAppear {
+            viewModel.attempt("Couldn't load the dashboard.") { try viewModel.load() }
+        }
+        .errorAlert($viewModel.errorMessage)
     }
 
     private var netWorthCard: some View {
@@ -92,6 +95,13 @@ private struct BudgetProgressCard: View {
     let currency: String
 
     var body: some View {
+        // A card SwiftUI keeps alive can redraw after a category delete takes its budget.
+        if !budget.isRemovedFromStore {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.compact) {
             HStack {
                 Text(budget.category.name)

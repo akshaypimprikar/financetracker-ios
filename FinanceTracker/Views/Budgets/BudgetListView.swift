@@ -7,6 +7,7 @@ struct BudgetListView: View {
     @Bindable var categoryVM: CategoryViewModel
     @State private var isPresentingAdd = false
     @State private var loadTask: Task<Void, Never>?
+    @State private var pendingDelete: DeleteRequest?
 
     var body: some View {
         List {
@@ -34,24 +35,12 @@ struct BudgetListView: View {
                     description: Text("Tap + to set a budget for a category")
                 )
             } else {
-                Section("This month") {
-                    ForEach(viewModel.budgets, id: \.0.id) { budget, progress in
-                        NavigationLink {
-                            BudgetDetailView(budget: budget, progress: progress,
-                                             viewModel: viewModel)
-                        } label: {
-                            BudgetRow(budget: budget, progress: progress,
-                                      currency: viewModel.currency)
-                        }
-                    }
-                    .onDelete { indexSet in
-                        for index in indexSet {
-                            do {
-                                try viewModel.delete(viewModel.budgets[index].0)
-                            } catch {
-                                viewModel.markLoadFailed()
-                            }
-                        }
+                DeletableSection(title: "This month", items: viewModel.budgets, id: \.0.id,
+                                 onDelete: { pendingDelete = viewModel.deleteRequest(for: $0.0) }) { item in
+                    NavigationLink {
+                        BudgetDetailView(budget: item.0, progress: item.1, viewModel: viewModel)
+                    } label: {
+                        BudgetRow(budget: item.0, progress: item.1, currency: viewModel.currency)
                     }
                 }
             }
@@ -68,32 +57,13 @@ struct BudgetListView: View {
         }
         .onAppear { loadBudgets() }
         .onDisappear { loadTask?.cancel() }
-        .alert(
-            "Couldn't Update Budgets",
-            isPresented: Binding(
-                get: { viewModel.loadFailed },
-                set: { isPresented in
-                    if !isPresented { viewModel.dismissLoadFailure() }
-                }
-            )
-        ) {
-            Button("OK") { }
-        } message: {
-            Text("Something went wrong loading or updating your budgets. Try again.")
-        }
+        .deleteConfirmation($pendingDelete)
+        .errorAlert($viewModel.errorMessage)
     }
 
-    /// Shared by the debounced month-change reload and the initial `onAppear` load —
-    /// one place owns "load failed, tell the user" so the two call sites can't drift
-    /// out of sync. `.onDelete` above calls `markLoadFailed()` directly instead (a
-    /// delete failure isn't a load failure, but reuses the same alert rather than
-    /// adding a second failure state for one extra call site).
+    /// Shared by the debounced month-change reload and the initial `onAppear` load.
     private func loadBudgets() {
-        do {
-            try viewModel.load()
-        } catch {
-            viewModel.markLoadFailed()
-        }
+        viewModel.attempt("Couldn't load your budgets.") { try viewModel.load() }
     }
 }
 
@@ -103,6 +73,13 @@ private struct BudgetRow: View {
     let currency: String
 
     var body: some View {
+        // A row SwiftUI keeps alive can redraw after a category delete takes its budget.
+        if !budget.isRemovedFromStore {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.rowSpacing) {
             HStack {
                 Label(budget.category.name, systemImage: budget.category.icon)

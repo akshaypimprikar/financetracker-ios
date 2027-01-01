@@ -75,6 +75,24 @@ final class UITestAccountFlowTests: UITestBase {
         XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: timeout))
     }
 
+    /// Delete asks first and names the transactions that go with the account; Cancel keeps it.
+    func testAccountDeleteAsksFirstAndCancelKeepsIt() {
+        addMyBankWithCoffeeShop()
+        app.tabBars.firstMatch.buttons["Accounts"].tap()
+        let row = app.staticTexts["My Bank"]
+        XCTAssertTrue(row.waitForExistence(timeout: timeout))
+        row.swipeLeft()
+        app.buttons["Delete"].tap()
+
+        let alert = app.alerts["Delete “My Bank”?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: timeout))
+        XCTAssertTrue(alert.staticTexts["Its 1 transaction will be deleted too. This can't be undone."].exists)
+        alert.buttons["Cancel"].tap()
+
+        XCTAssertTrue(alert.waitForNonExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["My Bank"].exists)
+    }
+
     func testEmptyStateShowsWhenNoAccountsExist() {
         app.tabBars.firstMatch.buttons["Accounts"].tap()
         XCTAssertTrue(app.navigationBars["Accounts"].waitForExistence(timeout: timeout))
@@ -112,6 +130,10 @@ final class UITestAccountFlowTests: UITestBase {
         XCTAssertTrue(row.waitForExistence(timeout: timeout))
         row.swipeLeft()
         app.buttons["Delete"].tap()
+        // iOS 26 reports an alert button nested in a button with the same identifier.
+        let confirm = app.alerts.buttons["confirm-delete-button"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: timeout))
+        confirm.tap()
         XCTAssertTrue(app.staticTexts["No Accounts Yet"].waitForExistence(timeout: timeout))
     }
 }

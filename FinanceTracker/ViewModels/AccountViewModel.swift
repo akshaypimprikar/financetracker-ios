@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 @Observable
-final class AccountViewModel {
+final class AccountViewModel: ShowsErrors {
+    var errorMessage: String?
     private(set) var accounts: [Account] = []
 
     /// Runs after a delete is saved. Deleting an account deletes its transactions, so other
@@ -10,7 +11,7 @@ final class AccountViewModel {
     @ObservationIgnored var onAccountDeleted: (() -> Void)?
 
     var currency: String {
-        accounts.first(where: { !$0.isArchived })?.currency ?? "USD"
+        accounts.first?.currency ?? "USD"
     }
 
     private let accountRepo: any AccountRepositoryProtocol
@@ -65,19 +66,29 @@ final class AccountViewModel {
                               colorHex: colorHex, icon: icon,
                               openingBalance: openingBalance)
         try accountRepo.save(account)
-        accounts = try accountRepo.fetchAll()
+        refreshAfterSave { accounts = try accountRepo.fetchAll() }
+    }
+
+    /// Counts only the transactions deleted with the account: a transfer into it
+    /// belongs to the other account and stays.
+    func deleteRequest(for account: Account) -> DeleteRequest {
+        let count = account.transactions.count
+        return DeleteRequest(
+            title: "Delete “\(account.name)”?",
+            message: count == 0
+                ? "This can't be undone."
+                : "Its \(count) \(count == 1 ? "transaction" : "transactions") will be deleted too. This can't be undone.",
+            perform: { [self] in attempt("Couldn't delete the account.") { try delete(account) } }
+        )
     }
 
     func delete(_ account: Account) throws {
         try accountRepo.delete(account)
         // The delete is saved: other view models must reload even if the re-fetch throws.
         defer { onAccountDeleted?() }
-        accounts = try accountRepo.fetchAll()
-    }
-
-    func archive(_ account: Account) throws {
-        account.isArchived = true
-        try accountRepo.save(account)
-        accounts = try accountRepo.fetchAll()
+        // If the re-fetch fails, drop the deleted row by identity: reading a removed model traps.
+        if !refreshAfterSave({ accounts = try accountRepo.fetchAll() }) {
+            accounts.removeAll { $0 === account }
+        }
     }
 }

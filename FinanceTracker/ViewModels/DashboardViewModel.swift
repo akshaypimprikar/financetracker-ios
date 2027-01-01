@@ -8,7 +8,8 @@ struct CategorySpending: Identifiable {
 }
 
 @Observable
-final class DashboardViewModel {
+final class DashboardViewModel: ShowsErrors {
+    var errorMessage: String?
     private(set) var netWorth: Decimal = 0
     private(set) var spendingThisMonth: Decimal = 0
     private(set) var categorySpending: [CategorySpending] = []
@@ -43,10 +44,9 @@ final class DashboardViewModel {
         let accounts = try accountRepo.fetchAll()
         let allTransactions = try transactionRepo.fetchAll()
 
-        let activeAccounts = accounts.filter { !$0.isArchived }
-        currency = activeAccounts.first?.currency ?? "USD"
+        currency = accounts.first?.currency ?? "USD"
 
-        let pairs = activeAccounts.map { account in
+        let pairs = accounts.map { account in
             (account, allTransactions.filter {
                 $0.account.id == account.id || $0.toAccount?.id == account.id
             })

@@ -20,6 +20,8 @@ enum ImportFailure: Equatable {
     /// `load()` failed while opening the sheet (fetching accounts/categories) — the
     /// sheet has nothing to show until it's retried.
     case loadFailed
+    /// The picked file couldn't be opened or read as text. Nothing was parsed.
+    case fileUnreadable
 }
 
 @Observable
@@ -174,6 +176,10 @@ final class ImportViewModel {
     /// silently dropping the error via `try?`.
     func markLoadFailed() {
         importFailure = .loadFailed
+    }
+
+    func markFileUnreadable() {
+        importFailure = .fileUnreadable
     }
 
     func loadSuggestions() async {

@@ -10,6 +10,7 @@ struct AddAccountSheet: View {
     @State private var openingBalanceText = ""
     @State private var colorHex = "#4A90D9"
     @State private var icon = "banknote"
+    @State private var errorMessage: String?
 
     /// Nil when the text isn't an amount; an empty field means zero.
     private var enteredBalance: Decimal? {
@@ -44,6 +45,7 @@ struct AddAccountSheet: View {
             }
             .navigationTitle("New Account")
             .navigationBarTitleDisplayMode(.inline)
+            .errorAlert($errorMessage)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -51,12 +53,16 @@ struct AddAccountSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         guard let enteredBalance else { return }
-                        try? viewModel.addAccount(
-                            name: name, type: type, currency: currency,
-                            colorHex: colorHex, icon: icon,
-                            openingBalance: type.openingBalance(entered: enteredBalance)
-                        )
-                        dismiss()
+                        do {
+                            try viewModel.addAccount(
+                                name: name, type: type, currency: currency,
+                                colorHex: colorHex, icon: icon,
+                                openingBalance: type.openingBalance(entered: enteredBalance)
+                            )
+                            dismiss()
+                        } catch {
+                            errorMessage = "Couldn't save the account. Try again."
+                        }
                     }
                     .disabled(!canAdd)
                     .accessibilityIdentifier("add-account-confirm")

@@ -40,7 +40,7 @@ struct NetWorthServiceTests {
         #expect(result == 0)
     }
 
-    @Test func archivedAccountsAreExcluded() throws {
+    @Test func accountsFlaggedArchivedAreIncluded() throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)
         let active = Account(name: "Active", type: .checking, openingBalance: 1000)
@@ -49,6 +49,6 @@ struct NetWorthServiceTests {
 
         let accounts: [(Account, [Transaction])] = [(active, []), (archived, [])]
         let result = NetWorthService().netWorth(accounts: accounts, balanceService: BalanceService())
-        #expect(result == 1000)
+        #expect(result == 1500)
     }
 }

@@ -6,6 +6,13 @@ All notable changes to FinanceTracker are documented here.
 
 ## [Unreleased]
 
+### Changed
+- **Failed actions now say so.** Outside the Budgets tab, which had its own alert, loading a tab, adding an account, transaction, budget or category, and deleting from a list dropped errors without a word. Each now shows a "Something Went Wrong" alert naming what failed, and an Add sheet stays open with what you typed so you can try again. A change that was saved but whose screen couldn't be refreshed says that instead, so a retry doesn't add it twice. Deleting a category or budget now refreshes the Dashboard and Budgets tabs right away, as deleting an account already did, and a budget detail left open on another tab shows "Budget Deleted". A CSV file that can't be opened now explains why instead of doing nothing.
+- **Every delete asks first.** Swipe-deleting an account, transaction, budget or category removed it at once, with no undo. Now an alert names what will be deleted and what goes with it: an account lists how many of its transactions are deleted too (a transfer into it from another account stays), and a category says its budgets are deleted and its transactions become uncategorized. Delete moved off the transaction and budget detail screens; delete from the list with a swipe.
+
+### Removed
+- **Archive.** An archived account disappeared with no way to bring it back. Delete is the one way to remove an account now. Accounts archived by an earlier version show up again on the Accounts tab and count in net worth.
+
 ### Fixed
 - **Deleting an account that had received a transfer could crash the app.** The transfer kept a link to the deleted account, and any screen that read the link crashed. The link is now cleared and the transfer stays in the source account. Links left by earlier deletes are cleared when the app opens.
 - **Dashboard net worth ignored incoming transfers.** Moving $400 between two accounts lowered it by $400. It now matches the Accounts tab.

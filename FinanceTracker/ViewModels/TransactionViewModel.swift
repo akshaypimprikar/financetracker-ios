@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 @Observable
-final class TransactionViewModel {
+final class TransactionViewModel: ShowsErrors {
+    var errorMessage: String?
     // Any new input to `filteredTransactions` below must invalidate the cache
     // here too, or it will silently return stale results.
     private(set) var transactions: [Transaction] = [] {
@@ -80,11 +81,21 @@ final class TransactionViewModel {
             type: type, account: account, toAccount: toAccount, category: category
         )
         try transactionRepo.save(tx)
-        transactions = try transactionRepo.fetchAll()
+        refreshAfterSave { transactions = try transactionRepo.fetchAll() }
+    }
+
+    func deleteRequest(for transaction: Transaction) -> DeleteRequest {
+        DeleteRequest(
+            title: "Delete “\(transaction.payee)”?",
+            message: "This can't be undone.",
+            perform: { [self] in attempt("Couldn't delete the transaction.") { try delete(transaction) } }
+        )
     }
 
     func delete(_ transaction: Transaction) throws {
         try transactionRepo.delete(transaction)
-        transactions = try transactionRepo.fetchAll()
+        if !refreshAfterSave({ transactions = try transactionRepo.fetchAll() }) {
+            transactions.removeAll { $0 === transaction }
+        }
     }
 }

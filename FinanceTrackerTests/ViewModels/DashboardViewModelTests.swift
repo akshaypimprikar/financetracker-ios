@@ -28,6 +28,23 @@ struct DashboardViewModelTests {
         #expect(vm.netWorth == 500)
     }
 
+    @Test func netWorthIncludesAccountsFlaggedArchived() throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
+        ctx.insert(Account(name: "Checking", type: .checking, openingBalance: 1000))
+        ctx.insert(Account(name: "Old", type: .savings, isArchived: true, openingBalance: 500))
+        try ctx.save()
+
+        let vm = DashboardViewModel(
+            accountRepo: SwiftDataAccountRepository(context: ctx),
+            transactionRepo: SwiftDataTransactionRepository(context: ctx),
+            budgetRepo: SwiftDataBudgetRepository(context: ctx)
+        )
+        try vm.load()
+
+        #expect(vm.netWorth == 1500)
+    }
+
     @Test func spendingThisMonthSumsDebitsOnly() throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)
