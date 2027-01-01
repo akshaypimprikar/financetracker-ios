@@ -485,18 +485,21 @@ if deleted_tests:
               f"{BASE_REF}..HEAD")
     values = [v.strip() for v in log.replace("\0", "\n").splitlines()]
     # Matched against the deleted paths, not split at the first " (": a path may hold one itself.
-    # A value declares only the longest path it matches, so `a (b).swift (gone)` can't also
-    # declare a deleted `a`.
+    # A value declares only the longest deleted path it matches: with `a` and `a (b).swift` both
+    # deleted, `a (b).swift (gone)` declares only the second. With only `a` deleted, it declares
+    # `a` (reason `b).swift (gone`), and the quoted report shows that.
     for value in values:
         matches = [p for p in deleted_tests
                    if value.startswith(p + " (") and value.endswith(")") and value[len(p) + 2:-1].strip()]
         if matches:
             p = max(matches, key=len)
-            declared[p] = value[len(p) + 2:-1]
+            # `git log` lists the newest commit first, so its reason is kept.
+            declared.setdefault(p, value[len(p) + 2:-1])
     removed = [p for p in deleted_tests if p in declared]
     if removed:
+        # Quoted, so the report shows which path was counted, not the trailer's text.
         print(f"{len(removed)} test file(s) removed by a Removed-test trailer: "
-              + ", ".join(f"{p} ({declared[p]})" for p in removed))
+              + ", ".join(f"{p!r}: {declared[p]!r}" for p in removed))
     deleted_tests = [p for p in deleted_tests if p not in declared]
 if deleted_tests:
     violations.append(
