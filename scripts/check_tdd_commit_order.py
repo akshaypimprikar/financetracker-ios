@@ -143,8 +143,10 @@ for path in all_test_files():
 
 first_added_index = {}
 added_per_commit = []
+# A file added and then deleted again on this branch has no RED/GREEN order left to check.
+at_head = set(run(*GIT_BASE_ARGS, "ls-tree", "-r", "--full-tree", "--name-only", "HEAD").splitlines())
 for i, sha in enumerate(commits):
-    files = added_files(sha)
+    files = [f for f in added_files(sha) if f in at_head]
     added_per_commit.append(files)
     for f in files:
         first_added_index.setdefault(f, i)
