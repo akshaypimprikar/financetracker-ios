@@ -97,6 +97,20 @@ class CheckGatesTests(unittest.TestCase):
         self.assertEqual(len(rows), 1, summary)
         return rows[0]
 
+    def test_gate_integrity_row_and_report_show_tests_removed_by_trailer(self):
+        # The pasted summary must show a declared test removal, not a bare pass.
+        git(self.repo, "checkout", "-q", "develop")
+        self.commit({"AppTests/ExistingTests.swift": "// test\n"}, "add test")
+        git(self.repo, "checkout", "-q", "chore/x")
+        git(self.repo, "merge", "-q", "--ff-only", "develop")
+        os.remove(os.path.join(self.repo, "AppTests/ExistingTests.swift"))
+        os.remove(os.path.join(self.repo, "App/Services/Existing.swift"))
+        self.commit({}, "refactor: remove Existing\n\nRemoved-test: AppTests/ExistingTests.swift (Existing is removed)\n")
+        rc, summary, out = self.run_gates("--only", "11")
+        self.assertEqual(self.row(summary, "Gate integrity"),
+                         "[✓] Gate integrity — 1 test file(s) removed by a Removed-test trailer (see report)")
+        self.assertIn("AppTests/ExistingTests.swift (Existing is removed)", out)
+
     def test_docs_only_change_skips_build_and_passes(self):
         self.commit({"docs/notes.md": "x\n"})
         rc, summary, out = self.run_gates()
