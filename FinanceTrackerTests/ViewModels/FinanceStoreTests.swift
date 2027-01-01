@@ -328,19 +328,52 @@ struct FinanceStoreTests {
         #expect(accounts.fetchCount == fetchesBefore + 1)
     }
 
-    @Test func theStoresOwnSavesDoNotScheduleASecondReload() async throws {
-        let ctx = ModelContext(try makeContainer())
+    @Test func onlySavesFromAnotherContextReload() async throws {
+        let container = try makeContainer()
+        let ctx = ModelContext(container)
         let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
         let store = makeStore(ctx, accounts: accounts)
-        // Stands in for ContentView's didSave observer, which the save below triggers.
-        accounts.onWrite = { store.scheduleReload() }
+        // ContentView's observer, limited to this test's container: other tests save in parallel.
+        let saves = NotificationCenter.default.notifications(named: ModelContext.didSave)
+            .filter { ($0.object as? ModelContext)?.container === container }
+        let listening = Task { await store.reloadOnSaves(saves, skipping: ctx) }
+        defer { listening.cancel() }
+        for _ in 0..<10 { await Task.yield() }
 
         try store.addAccount(name: "Checking", type: .checking, currency: "USD", colorHex: "#000000",
                              icon: "banknote", openingBalance: 0)
         let fetchesAfterAdd = accounts.fetchCount
-        for _ in 0..<10 { await Task.yield() }
-
+        for _ in 0..<50 { await Task.yield() }
         #expect(accounts.fetchCount == fetchesAfterAdd)
+
+        let other = ModelContext(container)
+        other.insert(Account(name: "Imported", type: .checking))
+        try other.save()
+        for _ in 0..<200 where store.accounts.count < 2 { await Task.yield() }
+        #expect(store.accounts.map(\.name) == ["Checking", "Imported"])
+    }
+
+    @Test func aFailedMonthChangeGoesBackToTheMonthShown() throws {
+        let ctx = ModelContext(try makeContainer())
+        let checking = Account(name: "Checking", type: .checking)
+        let food = FinanceTracker.Category(name: "Food", icon: "fork.knife", colorHex: "#FF0000", type: .expense)
+        ctx.insert(checking); ctx.insert(food)
+        ctx.insert(Transaction(date: Self.day(3, of: Self.thisMonth), amount: 40, payee: "Grocer", type: .debit, account: checking, category: food))
+        ctx.insert(Budget(monthlyLimit: 200, month: Self.thisMonth, category: food))
+        try ctx.save()
+        let budgets = SwitchableBudgetRepository(SwiftDataBudgetRepository(context: ctx))
+        let store = makeStore(ctx, budgets: budgets)
+        store.budgetMonth = Self.thisMonth
+        try store.load()
+        budgets.failFetch = true
+
+        store.budgetMonth = Self.lastMonth
+        store.refresh()
+
+        #expect(store.errorMessage != nil)
+        #expect(store.budgetMonth == Self.thisMonth)
+        #expect(store.budgets.map { $0.1.spent } == [40])
+        #expect(store.budgets.map { $0.1.limit } == [200])
     }
 }
 
@@ -363,7 +396,6 @@ final class SwitchableAccountRepository: AccountRepositoryProtocol {
     var failFetch = false
     var failDelete = false
     var fetchCount = 0
-    var onWrite: (() -> Void)?
     init(_ base: SwiftDataAccountRepository) { self.base = base }
     func fetchAll() throws -> [Account] {
         fetchCount += 1
@@ -373,12 +405,10 @@ final class SwitchableAccountRepository: AccountRepositoryProtocol {
     func fetch(id: UUID) throws -> Account? { try base.fetch(id: id) }
     func save(_ account: Account) throws {
         try base.save(account)
-        onWrite?()
     }
     func delete(_ account: Account) throws {
         if failDelete { throw Failed() }
         try base.delete(account)
-        onWrite?()
     }
 }
 
