@@ -102,7 +102,8 @@ def added_files(sha):
 
 def renamed_files(sha):
     """{old path: new path} for the files this commit renamed or moved."""
-    out = run(*GIT_BASE_ARGS, "show", "-M", "--diff-filter=R", "--name-status", "--pretty=format:", sha)
+    out = run(*GIT_BASE_ARGS, "show", "-M", "--diff-merges=first-parent", "--diff-filter=R", "--name-status",
+              "--pretty=format:", sha)
     fields = [line.split("\t") for line in out.splitlines() if line]
     return {f[1]: f[2] for f in fields if len(f) == 3}
 
