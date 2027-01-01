@@ -17,18 +17,15 @@ final class AccountViewModel: ShowsErrors {
     private let accountRepo: any AccountRepositoryProtocol
     private let transactionRepo: any TransactionRepositoryProtocol
     private let balanceService: BalanceService
-    private let netWorthService: NetWorthService
 
     init(
         accountRepo: any AccountRepositoryProtocol,
         transactionRepo: any TransactionRepositoryProtocol,
-        balanceService: BalanceService = BalanceService(),
-        netWorthService: NetWorthService = NetWorthService()
+        balanceService: BalanceService = BalanceService()
     ) {
         self.accountRepo = accountRepo
         self.transactionRepo = transactionRepo
         self.balanceService = balanceService
-        self.netWorthService = netWorthService
     }
 
     func load() throws {
@@ -50,8 +47,7 @@ final class AccountViewModel: ShowsErrors {
     }
 
     func netWorth() -> Decimal {
-        let pairs = accounts.map { ($0, (try? transactionRepo.fetch(for: $0)) ?? []) }
-        return netWorthService.netWorth(accounts: pairs, balanceService: balanceService)
+        balanceService.netWorth(accounts: accounts, transactions: (try? transactionRepo.fetchAll()) ?? [])
     }
 
     func addAccount(

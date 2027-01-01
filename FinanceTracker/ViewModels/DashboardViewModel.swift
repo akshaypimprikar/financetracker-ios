@@ -21,7 +21,6 @@ final class DashboardViewModel: ShowsErrors {
     private let transactionRepo: any TransactionRepositoryProtocol
     private let budgetRepo: any BudgetRepositoryProtocol
     private let balanceService: BalanceService
-    private let netWorthService: NetWorthService
     private let budgetCalcService: BudgetCalculationService
 
     init(
@@ -29,14 +28,12 @@ final class DashboardViewModel: ShowsErrors {
         transactionRepo: any TransactionRepositoryProtocol,
         budgetRepo: any BudgetRepositoryProtocol,
         balanceService: BalanceService = BalanceService(),
-        netWorthService: NetWorthService = NetWorthService(),
         budgetCalcService: BudgetCalculationService = BudgetCalculationService()
     ) {
         self.accountRepo = accountRepo
         self.transactionRepo = transactionRepo
         self.budgetRepo = budgetRepo
         self.balanceService = balanceService
-        self.netWorthService = netWorthService
         self.budgetCalcService = budgetCalcService
     }
 
@@ -46,12 +43,7 @@ final class DashboardViewModel: ShowsErrors {
 
         currency = accounts.first?.currency ?? "USD"
 
-        let pairs = accounts.map { account in
-            (account, allTransactions.filter {
-                $0.account.id == account.id || $0.toAccount?.id == account.id
-            })
-        }
-        netWorth = netWorthService.netWorth(accounts: pairs, balanceService: balanceService)
+        netWorth = balanceService.netWorth(accounts: accounts, transactions: allTransactions)
 
         let calendar = Calendar.current
         let now = Date.now
