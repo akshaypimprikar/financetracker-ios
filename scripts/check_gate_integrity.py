@@ -15,10 +15,9 @@ Flags, via a git diff against the base branch:
      caught through its rename source.
   2. A previously-existing test file deleted rather than fixed. Same
      rename caveat as #1 — a test renamed away rather than deleted outright
-     isn't caught. A test deleted in the same diff as the non-test file it
-     is named after (FooTests.swift with Foo.swift, test_foo.py with
-     foo.py) passes when no non-test file by that name is left anywhere at
-     HEAD: that is removed code, not a dodged failure.
+     isn't caught. A test whose code is removed passes only when one of the
+     branch's own commits names it in a `Removed-test: <path> (<reason>)`
+     trailer; each one is printed for the reviews to check.
   3. A new suppression/skip marker introduced in the diff: swiftlint:disable
      and XCTSkip are checked everywhere; a Swift Testing .disabled() trait
      is checked in test files only, since SwiftUI's .disabled(condition)
@@ -221,21 +220,6 @@ def is_test_path(path):
         or bool(TEST_PATH_SEGMENT.search(path))
         or bool(TEST_FILENAME_UNDERSCORE.search(path))
     )
-
-
-def tested_file_name(path):
-    """The file name a test file is named after (FooTests.swift -> Foo.swift,
-    test_foo.py and foo_test.py -> foo.py), or None when the name says nothing."""
-    name = os.path.basename(path)
-    for pattern, replacement in (
-        (r"^(.+?)Tests?\.(swift|py)$", r"\1.\2"),
-        (r"^test_(.+\.py)$", r"\1"),
-        (r"^(.+)_test\.py$", r"\1.py"),
-    ):
-        stripped, n = re.subn(pattern, replacement, name)
-        if n:
-            return stripped
-    return None
 
 
 # git's C-style path quoting (quote.c) under core.quotepath=false: control
@@ -492,24 +476,28 @@ elif branch.startswith("feature/"):
 
 # 2. Previously-existing test files deleted rather than fixed
 deleted_tests = [p for p, s in status_by_path.items() if s == "D" and is_test_path(p)]
-# A test deleted with the file it tests is removed code, not a dodged failure. The name must be
-# gone from the whole tree at HEAD: a file moved (as a delete plus an add) or a namesake in
-# another folder still has code the test may cover.
+# A test removed on purpose (its code is gone) is declared on one of this branch's own commits
+# with a `Removed-test: <path> (<reason>)` trailer, and listed here so every review sees it. No
+# rule based on file names can tell removed code from code rewritten into another file.
 if deleted_tests:
-    deleted_subjects = {
-        os.path.basename(p) for p, s in status_by_path.items() if s == "D" and not is_test_path(p)
-    }
-    remaining = {
-        os.path.basename(p)
-        for p in run("git", "ls-tree", "-r", "-z", "--name-only", "HEAD").split("\0")
-        if p and not is_test_path(p)
-    }
-    deleted_tests = [
-        p for p in deleted_tests
-        if tested_file_name(p) not in deleted_subjects or tested_file_name(p) in remaining
-    ]
+    declared = {}
+    log = run("git", "log", "-z", "--format=%(trailers:key=Removed-test,valueonly,unfold)",
+              f"{BASE_REF}..HEAD")
+    for value in log.replace("\0", "\n").splitlines():
+        m = re.fullmatch(r"(.+?) \((.*\S.*)\)", value.strip())
+        if m:
+            declared[m.group(1)] = m.group(2)
+    removed = [p for p in deleted_tests if p in declared]
+    if removed:
+        print("Test file(s) removed by a Removed-test trailer: "
+              + ", ".join(f"{p} ({declared[p]})" for p in removed))
+    deleted_tests = [p for p in deleted_tests if p not in declared]
 if deleted_tests:
-    violations.append("Test file(s) deleted rather than fixed: " + ", ".join(deleted_tests))
+    violations.append(
+        "Test file(s) deleted rather than fixed: " + ", ".join(deleted_tests)
+        + " — if the code a test covers is removed, name the test in a "
+        "'Removed-test: <path> (<reason>)' trailer on one of this branch's commits"
+    )
 
 # 3 & 4. New suppression markers and unfinished stubs — application source
 # only. Gate-definition files and this script's own file describe these
