@@ -230,14 +230,6 @@ struct FailingImportRecordRepo: ImportRecordRepositoryProtocol {
     func delete(_ record: ImportRecord) throws {}
 }
 
-struct FailingBudgetRepo: BudgetRepositoryProtocol {
-    enum RepoError: Error { case fetchFailed }
-    func fetchAll(for month: Date) throws -> [Budget] { throw RepoError.fetchFailed }
-    func fetch(for category: FinanceTracker.Category, in month: Date) throws -> Budget? { nil }
-    func save(_ budget: Budget) throws {}
-    func delete(_ budget: Budget) throws {}
-}
-
 /// Wraps a real CategoryRepositoryProtocol but throws on save() after `failAfter`
 /// successful saves — used to test rollback behavior when a batch of saves fails partway.
 final class FailAfterNSavesCategoryRepo: CategoryRepositoryProtocol {

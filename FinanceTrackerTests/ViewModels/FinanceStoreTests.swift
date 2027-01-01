@@ -155,6 +155,37 @@ struct FinanceStoreTests {
         #expect(store.filteredTransactions.map(\.payee) == ["Rent"])
     }
 
+    @Test func reloadKeepsAFilterOnAnAccountThatStillExists() throws {
+        let ctx = ModelContext(try makeContainer())
+        let checking = Account(name: "Checking", type: .checking)
+        ctx.insert(checking)
+        try ctx.save()
+        let store = makeStore(ctx)
+        try store.load()
+        store.filterAccount = checking
+
+        try store.addAccount(name: "Savings", type: .savings, currency: "USD", colorHex: "#000000",
+                             icon: "banknote", openingBalance: 0)
+
+        #expect(store.filterAccount === checking)
+    }
+
+    @Test func recentTransactionsAreTheFiveNewest() throws {
+        let ctx = ModelContext(try makeContainer())
+        let checking = Account(name: "Checking", type: .checking)
+        ctx.insert(checking)
+        for day in 1...7 {
+            ctx.insert(Transaction(date: Self.day(day, of: Self.lastMonth), amount: 1, payee: "Day \(day)",
+                                   type: .debit, account: checking))
+        }
+        try ctx.save()
+        let store = makeStore(ctx)
+
+        try store.load()
+
+        #expect(store.recentTransactions.map(\.payee) == ["Day 7", "Day 6", "Day 5", "Day 4", "Day 3"])
+    }
+
     // MARK: - Account detail and budget history
 
     @Test func accountTransactionsIncludeTransfersIn() throws {
@@ -191,6 +222,20 @@ struct FinanceStoreTests {
         #expect(history.count == 12)
         #expect(history.last?.month == Self.thisMonth)
         #expect(history.map(\.spent) == Array(repeating: 0, count: 10) + [25, 0])
+    }
+
+    @Test func spendingHistoryTakesAShorterWindow() throws {
+        let ctx = ModelContext(try makeContainer())
+        let food = FinanceTracker.Category(name: "Food", icon: "fork.knife", colorHex: "#FF0000", type: .expense)
+        ctx.insert(food)
+        try ctx.save()
+        let store = makeStore(ctx)
+        try store.load()
+
+        let history = store.spendingHistory(for: food, months: 3)
+
+        #expect(history.map(\.month) == [Self.cal.date(byAdding: .month, value: -2, to: Self.thisMonth)!,
+                                          Self.lastMonth, Self.thisMonth])
     }
 
     // MARK: - Adds

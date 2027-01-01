@@ -1,10 +1,16 @@
 import Foundation
 import Observation
 
+struct CategorySpending: Identifiable {
+    var id: UUID { category.id }
+    let category: Category
+    let amount: Decimal
+}
+
 /// Everything the tabs show, read from the repositories in one `load()`. Its own writes reload
 /// right away; a save made elsewhere (the CSV import actor) calls `scheduleReload()`.
 @Observable
-final class FinanceStore: ShowsErrors {
+final class FinanceStore {
     /// A failed load, a failed delete, or a saved change that couldn't be re-read. One alert shows it.
     var errorMessage: String?
 
@@ -287,6 +293,15 @@ final class FinanceStore: ShowsErrors {
         try change()
         saved = true
         refresh(afterSave: true)
+    }
+
+    /// Runs `work`. If it throws, shows `message` instead of dropping the error.
+    private func attempt(_ message: String, _ work: () throws -> Void) {
+        do {
+            try work()
+        } catch {
+            errorMessage = message
+        }
     }
 
     // MARK: - Months
