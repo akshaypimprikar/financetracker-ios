@@ -105,11 +105,13 @@ class CheckGatesTests(unittest.TestCase):
         git(self.repo, "merge", "-q", "--ff-only", "develop")
         os.remove(os.path.join(self.repo, "AppTests/ExistingTests.swift"))
         os.remove(os.path.join(self.repo, "App/Services/Existing.swift"))
-        self.commit({}, "refactor: remove Existing\n\nRemoved-test: AppTests/ExistingTests.swift (Existing is removed)\n")
+        # Commas in the reason must not change the count.
+        self.commit({}, "refactor: remove Existing\n\n"
+                        "Removed-test: AppTests/ExistingTests.swift (Existing, its helper, and its caller are removed)\n")
         rc, summary, out = self.run_gates("--only", "11")
         self.assertEqual(self.row(summary, "Gate integrity"),
                          "[✓] Gate integrity — 1 test file(s) removed by a Removed-test trailer (see report)")
-        self.assertIn("AppTests/ExistingTests.swift (Existing is removed)", out)
+        self.assertIn("AppTests/ExistingTests.swift (Existing, its helper, and its caller are removed)", out)
 
     def test_docs_only_change_skips_build_and_passes(self):
         self.commit({"docs/notes.md": "x\n"})

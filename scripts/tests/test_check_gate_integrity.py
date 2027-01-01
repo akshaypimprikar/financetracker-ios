@@ -169,7 +169,36 @@ class GateIntegrityPathTests(unittest.TestCase):
             "refactor: remove Foo\n\nFoo has no callers.\n\n"
             "Removed-test: Tests/FooTests.swift (Foo is removed)\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Test file(s) removed by a Removed-test trailer: Tests/FooTests.swift (Foo is removed)", r.stdout)
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: Tests/FooTests.swift (Foo is removed)", r.stdout)
+
+    def delete_colliding_tests_with_message(self, message):
+        # One deleted path plus " (" is the start of the other.
+        self.write("Tests/FooTests.swift", "// test\n")
+        self.write("Tests/FooTests.swift (old).swift", "// test\n")
+        self.commit("add")
+        self.branch("feature/x")
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift"))
+        os.remove(os.path.join(self.dir, "Tests/FooTests.swift (old).swift"))
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", message)
+        return self.run_script("feature/x")
+
+    def test_one_trailer_exempts_only_the_longest_path_it_matches(self):
+        r = self.delete_colliding_tests_with_message(
+            "refactor: remove old\n\nRemoved-test: Tests/FooTests.swift (old).swift (gone)\n")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("deleted rather than fixed: Tests/FooTests.swift —", r.stdout)
+        self.assertIn("1 test file(s) removed by a Removed-test trailer: Tests/FooTests.swift (old).swift (gone)\n",
+                      r.stdout)
+
+    def test_a_trailer_for_each_colliding_path_exempts_both(self):
+        r = self.delete_colliding_tests_with_message(
+            "refactor: remove both\n\nRemoved-test: Tests/FooTests.swift (old).swift (gone)\n"
+            "Removed-test: Tests/FooTests.swift (Foo is removed)\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("2 test file(s) removed by a Removed-test trailer: ", r.stdout)
+        self.assertIn("Tests/FooTests.swift (Foo is removed)", r.stdout)
+        self.assertIn("Tests/FooTests.swift (old).swift (gone)", r.stdout)
 
     def test_trailer_for_a_path_holding_parentheses_passes(self):
         self.write("Tests (old)/Foo (2)Tests.swift", "// test\n")
