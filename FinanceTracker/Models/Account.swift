@@ -61,3 +61,8 @@ final class Account {
         self.openingBalance = openingBalance
     }
 }
+
+extension Account {
+    /// True once the account has been deleted and saved. Any persisted property read on it traps.
+    var isRemovedFromStore: Bool { modelContext == nil }
+}

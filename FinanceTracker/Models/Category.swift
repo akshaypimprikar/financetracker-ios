@@ -32,3 +32,8 @@ final class Category {
         self.type = type
     }
 }
+
+extension Category {
+    /// True once the category has been deleted and saved. Any persisted property read on it traps.
+    var isRemovedFromStore: Bool { modelContext == nil }
+}
