@@ -483,7 +483,9 @@ if deleted_tests:
     declared = {}
     log = run("git", "log", "-z", "--format=%(trailers:key=Removed-test,valueonly,unfold)",
               f"{BASE_REF}..HEAD")
-    values = [v.strip() for v in log.replace("\0", "\n").splitlines()]
+    # split("\n"), not splitlines(): see find_suppressions. One trailer value holding U+2028
+    # or "\r" must stay one value, or it could declare a second file.
+    values = [v.strip() for v in log.replace("\0", "\n").split("\n")]
     # Matched against the deleted paths, not split at the first " (": a path may hold one itself.
     # A value declares only the longest deleted path it matches: with `a` and `a (b).swift` both
     # deleted, `a (b).swift (gone)` declares only the second. With only `a` deleted, it declares
