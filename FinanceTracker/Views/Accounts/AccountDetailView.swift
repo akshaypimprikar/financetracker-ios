@@ -59,18 +59,21 @@ struct AccountDetailView: View {
             } else {
                 Section("Transactions") {
                     ForEach(transactions) { tx in
-                        HStack {
-                            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                                Text(tx.payee)
-                                Text(tx.date,
-                                     format: .dateTime.month(.abbreviated).day().year())
-                                    .font(Theme.Typography.rowSubtitle)
-                                    .foregroundStyle(.secondary)
+                        // A row SwiftUI keeps alive can redraw after its transaction is deleted.
+                        if !tx.isRemovedFromStore {
+                            HStack {
+                                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                                    Text(tx.payee)
+                                    Text(tx.date,
+                                         format: .dateTime.month(.abbreviated).day().year())
+                                        .font(Theme.Typography.rowSubtitle)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(tx.amount,
+                                     format: .currency(code: account.currency))
+                                .foregroundStyle(tx.type == .credit ? Theme.Colors.positive : .primary)
                             }
-                            Spacer()
-                            Text(tx.amount,
-                                 format: .currency(code: account.currency))
-                            .foregroundStyle(tx.type == .credit ? Theme.Colors.positive : .primary)
                         }
                     }
                 }
