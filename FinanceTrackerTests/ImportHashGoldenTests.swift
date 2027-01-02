@@ -132,7 +132,7 @@ struct ImportHashGoldenTests {
         ])
 
         // The second pass is stopped at dedup (pending empty), so startImport is a no-op by design;
-        // the assertions below check the store and audit records are untouched end to end.
+        // the assertions below check the store is untouched end to end.
         vm.loadCSV(csv)
         try await vm.applyMapping(mapping)
         #expect(vm.pendingTransactions.isEmpty)
