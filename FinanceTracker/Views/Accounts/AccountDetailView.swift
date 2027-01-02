@@ -3,18 +3,17 @@ import Charts
 
 struct AccountDetailView: View {
     let account: Account
-    @Bindable var viewModel: AccountViewModel
-
-    @State private var transactions: [Transaction] = []
-    @State private var balanceData: [BalanceDataPoint] = []
+    let store: FinanceStore
 
     var body: some View {
+        let transactions = store.transactions(for: account)
+        let balanceData = store.runningBalance(for: account)
         List {
             Section {
                 HStack {
                     Text("Balance")
                     Spacer()
-                    Text(viewModel.balance(for: account),
+                    Text(store.balance(for: account),
                          format: .currency(code: account.currency))
                     .bold()
                 }
@@ -60,27 +59,26 @@ struct AccountDetailView: View {
             } else {
                 Section("Transactions") {
                     ForEach(transactions) { tx in
-                        HStack {
-                            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                                Text(tx.payee)
-                                Text(tx.date,
-                                     format: .dateTime.month(.abbreviated).day().year())
-                                    .font(Theme.Typography.rowSubtitle)
-                                    .foregroundStyle(.secondary)
+                        // A row SwiftUI keeps alive can redraw after its transaction is deleted.
+                        if !tx.isRemovedFromStore {
+                            HStack {
+                                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                                    Text(tx.payee)
+                                    Text(tx.date,
+                                         format: .dateTime.month(.abbreviated).day().year())
+                                        .font(Theme.Typography.rowSubtitle)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(tx.amount,
+                                     format: .currency(code: account.currency))
+                                .foregroundStyle(tx.type == .credit ? Theme.Colors.positive : .primary)
                             }
-                            Spacer()
-                            Text(tx.amount,
-                                 format: .currency(code: account.currency))
-                            .foregroundStyle(tx.type == .credit ? Theme.Colors.positive : .primary)
                         }
                     }
                 }
             }
         }
         .navigationTitle(account.name)
-        .onAppear {
-            transactions = viewModel.transactions(for: account).sorted { $0.date > $1.date }
-            balanceData = viewModel.runningBalanceData(for: account)
-        }
     }
 }

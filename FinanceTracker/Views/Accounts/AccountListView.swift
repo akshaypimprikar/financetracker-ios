@@ -1,19 +1,19 @@
 import SwiftUI
 
 struct AccountListView: View {
-    @Bindable var viewModel: AccountViewModel
+    let store: FinanceStore
     @State private var isPresentingAdd = false
     @State private var pendingDelete: DeleteRequest?
 
     private var assets: [Account] {
-        viewModel.accounts.filter { !$0.type.isLiability }
+        store.accounts.filter { !$0.type.isLiability }
     }
     private var liabilities: [Account] {
-        viewModel.accounts.filter { $0.type.isLiability }
+        store.accounts.filter { $0.type.isLiability }
     }
 
     var body: some View {
-        let netWorth = viewModel.netWorth()
+        let netWorth = store.netWorth
         List {
             if assets.isEmpty && liabilities.isEmpty {
                 ContentUnavailableView(
@@ -26,7 +26,7 @@ struct AccountListView: View {
                     HStack {
                         Text("Net Worth")
                         Spacer()
-                        Text(netWorth, format: .currency(code: viewModel.currency))
+                        Text(netWorth, format: .currency(code: store.currency))
                             .bold()
                             .foregroundStyle(netWorth >= 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.Colors.destructive))
                             .accessibilityIdentifier("accounts-net-worth")
@@ -49,24 +49,21 @@ struct AccountListView: View {
             }
         }
         .sheet(isPresented: $isPresentingAdd) {
-            AddAccountSheet(viewModel: viewModel)
+            AddAccountSheet(store: store)
         }
-        .onAppear {
-            viewModel.attempt("Couldn't load your accounts.") { try viewModel.load() }
-        }
+        .onAppear { store.refresh() }
         .deleteConfirmation($pendingDelete)
-        .errorAlert($viewModel.errorMessage)
     }
 
     private func confirmDelete(_ account: Account) {
-        pendingDelete = viewModel.deleteRequest(for: account)
+        pendingDelete = store.deleteRequest(for: account)
     }
 
     private func accountLink(_ account: Account) -> some View {
         NavigationLink {
-            AccountDetailView(account: account, viewModel: viewModel)
+            AccountDetailView(account: account, store: store)
         } label: {
-            AccountRow(account: account, balance: viewModel.balance(for: account))
+            AccountRow(account: account, balance: store.balance(for: account))
         }
     }
 }

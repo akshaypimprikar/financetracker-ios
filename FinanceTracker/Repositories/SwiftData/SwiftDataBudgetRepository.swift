@@ -39,11 +39,11 @@ struct SwiftDataBudgetRepository: BudgetRepositoryProtocol {
 
     func save(_ budget: Budget) throws {
         context.insert(budget)
-        try context.save()
+        try context.saveOrRollback()
     }
 
     func delete(_ budget: Budget) throws {
         context.delete(budget)
-        try context.save()
+        try context.saveOrRollback()
     }
 }

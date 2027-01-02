@@ -1177,3 +1177,75 @@
 **Rule violated:** no formal rule, caught in review
 **File:** `scripts/check_tdd_commit_order.py:149`
 **Caught by:** this review
+
+## 2027-01-01 — PR#243 — Duplicated business rule
+**What was wrong:** The store summed net worth itself (`balances.values.reduce(0, +)`) while the `BalanceService.netWorth` this PR added was called only by its tests; a change to the rule would pass its tests and change nothing on screen. Repeats the 2026-08-18 PR#98 entry (reimplemented summation instead of reusing the service).
+**Rule violated:** AGENTS.md layer rules: business logic lives in domain services
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:179
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Observation gap
+**What was wrong:** Per-row account balances came from an `@ObservationIgnored` cache, so a transfer (same accounts, same net worth) left the Accounts list showing old balances.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:53
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — CHANGELOG overclaim
+**What was wrong:** "A failed save now undoes every unsaved change" was true only for repository saves; `TransactionImportActor` still uses a plain `save()`.
+**Rule violated:** no formal rule, caught in review
+**File:** CHANGELOG.md:19
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Lost saved-change message
+**What was wrong:** New Budget's `onDismiss` overwrote the saved-but-not-refreshed message with "Couldn't load your categories" when the reload after it failed too, inviting a duplicate add.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Budgets/AddBudgetSheet.swift:72
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Misleading comment
+**What was wrong:** `scheduleReload`'s comment said an import's burst of chunk saves reloads once; chunks save with off-main work in between, so each usually reloads.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:145
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Orphaned doc comment
+**What was wrong:** A test move left "Regression (PR #239): a category delete takes its budgets..." above an unrelated test.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTrackerTests/ViewModels/DeleteRequestTests.swift:77
+**Caught by:** this review
+
+## 2027-01-02 — PR#243 — Double reload after every write
+**What was wrong:** Every add or delete reloaded the store twice: the `isWriting` guard never fired, because ContentView's `didSave` loop resumed after `write()` returned. Fixed by skipping the main context's own saves in `reloadOnSaves(_:skipping:)`.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:139
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Mixed-month budgets after a failed load
+**What was wrong:** A failed load after a month change kept the new month in the picker with the old month's budgets. `Fetched` now records its month and a failed load restores it.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:122
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Reload alert cancelled a CSV import
+**What was wrong:** A reload failure during a CSV import set the tab-root alert, which on iOS 26.4 dismisses an open ImportSheet and so cancels the import. A reload for the import actor's saves no longer sets `errorMessage`; closing the sheet refreshes and reports it.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:108
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Nested sheet lost the refresh-failure alert
+**What was wrong:** A failed refresh after adding a category from New Budget closed both sheets and showed nothing. The category sheet now takes the message with `takeErrorMessage()` and New Budget shows it.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Settings/AddCategorySheet.swift:57
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Deleted transaction row redrawn
+**What was wrong:** Account detail could redraw a deleted transaction's row, whose property reads trap. It now redraws on every store reload and skips rows where `isRemovedFromStore` is true, as `TransactionRow` does.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Accounts/AccountDetailView.swift:63
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Stale first fetch after a failed save
+**What was wrong:** After a failed save, the first fetch of each model type following `rollback()` still returned the rolled-back changes (iOS 26.4): a failed Add showed, a failed delete hid the row, and reading a rolled-back transaction trapped. Later fetches brought back the launch repair's cleared links to deleted accounts. `saveOrRollback` now fetches each type once after the rollback and clears those links again.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Repositories/SwiftData/ModelContext+SaveOrRollback.swift:11
+**Caught by:** code-review

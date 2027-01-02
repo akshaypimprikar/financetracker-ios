@@ -129,9 +129,10 @@ struct SwiftDataAccountRepositoryTests {
         try #require(transfers.first { $0.payee == "Move" }?.toAccount == nil)
         #expect(transfers.first { $0.payee == "Kept" }?.toAccount?.name == "Other")
 
-        let dashboard = DashboardViewModel(accountRepo: accountRepo, transactionRepo: transactionRepo,
-                                           budgetRepo: SwiftDataBudgetRepository(context: ctx))
-        try dashboard.load()
-        #expect(dashboard.netWorth == 600)
+        let store = FinanceStore(accountRepo: accountRepo, transactionRepo: transactionRepo,
+                                 categoryRepo: SwiftDataCategoryRepository(context: ctx),
+                                 budgetRepo: SwiftDataBudgetRepository(context: ctx))
+        try store.load()
+        #expect(store.netWorth == 600)
     }
 }

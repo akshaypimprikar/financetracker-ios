@@ -1,7 +1,10 @@
 import SwiftUI
 
 struct AddCategorySheet: View {
-    @Bindable var categoryVM: CategoryViewModel
+    let store: FinanceStore
+    /// Set when this sheet opens over another sheet, which then shows a saved-but-not-refreshed
+    /// message itself instead of the tab-root alert.
+    var onRefreshFailure: ((String) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
@@ -12,7 +15,7 @@ struct AddCategorySheet: View {
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
     private var nearDuplicate: Category? {
         guard !trimmedName.isEmpty else { return nil }
-        return categoryVM.findNearDuplicate(named: trimmedName, type: type)
+        return store.findNearDuplicateCategory(named: trimmedName, type: type)
     }
     private var canAdd: Bool { !trimmedName.isEmpty && nearDuplicate == nil }
 
@@ -49,8 +52,11 @@ struct AddCategorySheet: View {
                     Button("Add") {
                         guard canAdd else { return }
                         do {
-                            try categoryVM.add(name: trimmedName, icon: icon,
+                            try store.addCategory(name: trimmedName, icon: icon,
                                                colorHex: "#888888", type: type)
+                            if let onRefreshFailure, let message = store.takeErrorMessage() {
+                                onRefreshFailure(message)
+                            }
                             dismiss()
                         } catch {
                             errorMessage = "Couldn't save the category. Try again."

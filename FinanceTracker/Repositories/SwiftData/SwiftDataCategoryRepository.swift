@@ -24,11 +24,11 @@ struct SwiftDataCategoryRepository: CategoryRepositoryProtocol {
 
     func save(_ category: Category) throws {
         context.insert(category)
-        try context.save()
+        try context.saveOrRollback()
     }
 
     func delete(_ category: Category) throws {
         context.delete(category)
-        try context.save()
+        try context.saveOrRollback()
     }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 struct DashboardView: View {
-    @Bindable var viewModel: DashboardViewModel
+    let store: FinanceStore
 
     var body: some View {
         ScrollView {
@@ -10,10 +10,10 @@ struct DashboardView: View {
                 netWorthCard
                 spendingCard
 
-                if !viewModel.categorySpending.isEmpty {
+                if !store.categorySpending.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Spacing.contentSpacing) {
                         Text("Spending by Category").font(Theme.Typography.sectionHeader)
-                        Chart(viewModel.categorySpending) { item in
+                        Chart(store.categorySpending) { item in
                             BarMark(
                                 x: .value("Category", item.category.name),
                                 y: .value("Spent", NSDecimalNumber(decimal: item.amount).doubleValue)
@@ -25,20 +25,20 @@ struct DashboardView: View {
                     }
                 }
 
-                if !viewModel.budgetProgresses.isEmpty {
+                if !store.thisMonthBudgets.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Spacing.contentSpacing) {
                         Text("Budgets").font(Theme.Typography.sectionHeader)
-                        ForEach(viewModel.budgetProgresses, id: \.0.id) { budget, progress in
+                        ForEach(store.thisMonthBudgets, id: \.0.id) { budget, progress in
                             BudgetProgressCard(budget: budget, progress: progress,
-                                               currency: viewModel.currency)
+                                               currency: store.currency)
                         }
                     }
                 }
 
-                if !viewModel.recentTransactions.isEmpty {
+                if !store.recentTransactions.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Spacing.contentSpacing) {
                         Text("Recent Transactions").font(Theme.Typography.sectionHeader)
-                        ForEach(viewModel.recentTransactions) { tx in
+                        ForEach(store.recentTransactions) { tx in
                             TransactionRow(transaction: tx)
                                 .padding(.vertical, Theme.Spacing.tight)
                         }
@@ -48,10 +48,7 @@ struct DashboardView: View {
             .padding(Theme.Spacing.cardPadding)
         }
         .navigationTitle("Dashboard")
-        .onAppear {
-            viewModel.attempt("Couldn't load the dashboard.") { try viewModel.load() }
-        }
-        .errorAlert($viewModel.errorMessage)
+        .onAppear { store.refresh() }
     }
 
     private var netWorthCard: some View {
@@ -59,9 +56,9 @@ struct DashboardView: View {
             Text("Net Worth")
                 .font(Theme.Typography.rowSubtitle)
                 .foregroundStyle(.secondary)
-            Text(viewModel.netWorth, format: .currency(code: viewModel.currency))
+            Text(store.netWorth, format: .currency(code: store.currency))
                 .font(Theme.Typography.amountDisplay)
-                .foregroundStyle(viewModel.netWorth >= 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.Colors.destructive))
+                .foregroundStyle(store.netWorth >= 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.Colors.destructive))
         }
         .frame(maxWidth: .infinity)
         .padding(Theme.Spacing.cardPadding)
@@ -72,7 +69,7 @@ struct DashboardView: View {
         HStack {
             Text("Spent this month")
             Spacer()
-            Text(viewModel.spendingThisMonth, format: .currency(code: viewModel.currency))
+            Text(store.spendingThisMonth, format: .currency(code: store.currency))
                 .bold()
         }
         .padding(Theme.Spacing.cardPadding)

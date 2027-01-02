@@ -24,7 +24,7 @@ struct SwiftDataAccountRepository: AccountRepositoryProtocol {
 
     func save(_ account: Account) throws {
         context.insert(account)
-        try context.save()
+        try context.saveOrRollback()
     }
 
     /// `Transaction.toAccount` has no inverse, so SwiftData doesn't clear it when the account goes
@@ -38,18 +38,13 @@ struct SwiftDataAccountRepository: AccountRepositoryProtocol {
             transaction.toAccount = nil
         }
         context.delete(account)
-        try context.save()
+        try context.saveOrRollback()
     }
 
-    /// Repairs stores written before `delete` cleared the link. Any property read on a deleted
-    /// `toAccount` traps, `id` included; only `persistentModelID` is safe.
+    /// Repairs stores written before `delete` cleared the link.
     func clearLinksToDeletedAccounts() throws {
-        let existing = Set(try context.fetch(FetchDescriptor<Account>()).map(\.persistentModelID))
-        for transaction in try context.fetch(FetchDescriptor<Transaction>()) {
-            if let link = transaction.toAccount, !existing.contains(link.persistentModelID) {
-                transaction.toAccount = nil
-            }
-        }
+        try context.clearDanglingTransferLinks()
+        // Plain save, not saveOrRollback: rolling back would restore the links that trap.
         if context.hasChanges { try context.save() }
     }
 }
