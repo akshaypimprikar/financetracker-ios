@@ -76,7 +76,7 @@ git -C /Users/akshaypimprikar/Desktop/Claude/pragma add .claude/skills/ scaffold
 
 **a. No FinanceTracker-specific literals leaked into template content (advisory — eyeball each hit):**
 ```bash
-git -C /Users/akshaypimprikar/Desktop/Claude/pragma diff --cached | grep -E '^\+' | grep -iE 'FinanceTracker|/Users/akshaypimprikar|iPhone 17|AccountViewModel|SwiftData[A-Z]\w*Repository'
+git -C /Users/akshaypimprikar/Desktop/Claude/pragma diff --cached | grep -E '^\+' | grep -iE 'FinanceTracker|/Users/akshaypimprikar|iPhone 17|AccountViewModel|FinanceStore|SwiftData[A-Z]\w*Repository'
 ```
 A worked example in prose is fine (pragma's own files already do this, e.g. `/gates feature/recurring-transactions`). A hardcoded value standing in for what should be a `<placeholder>` is not — generalize it before committing.
 
