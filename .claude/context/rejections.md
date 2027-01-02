@@ -1177,3 +1177,39 @@
 **Rule violated:** no formal rule, caught in review
 **File:** `scripts/check_tdd_commit_order.py:149`
 **Caught by:** this review
+
+## 2027-01-01 — PR#243 — Duplicated business rule
+**What was wrong:** The store summed net worth itself (`balances.values.reduce(0, +)`) while the `BalanceService.netWorth` this PR added was called only by its tests; a change to the rule would pass its tests and change nothing on screen. Repeats the 2026-08-18 PR#98 entry (reimplemented summation instead of reusing the service).
+**Rule violated:** AGENTS.md layer rules: business logic lives in domain services
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:179
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Observation gap
+**What was wrong:** Per-row account balances came from an `@ObservationIgnored` cache, so a transfer (same accounts, same net worth) left the Accounts list showing old balances.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:53
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — CHANGELOG overclaim
+**What was wrong:** "A failed save now undoes every unsaved change" was true only for repository saves; `TransactionImportActor` still uses a plain `save()`.
+**Rule violated:** no formal rule, caught in review
+**File:** CHANGELOG.md:19
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Lost saved-change message
+**What was wrong:** New Budget's `onDismiss` overwrote the saved-but-not-refreshed message with "Couldn't load your categories" when the reload after it failed too, inviting a duplicate add.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Budgets/AddBudgetSheet.swift:72
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Misleading comment
+**What was wrong:** `scheduleReload`'s comment said an import's burst of chunk saves reloads once; chunks save with off-main work in between, so each usually reloads.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:145
+**Caught by:** this review
+
+## 2027-01-01 — PR#243 — Orphaned doc comment
+**What was wrong:** A test move left "Regression (PR #239): a category delete takes its budgets..." above an unrelated test.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTrackerTests/ViewModels/DeleteRequestTests.swift:77
+**Caught by:** this review
