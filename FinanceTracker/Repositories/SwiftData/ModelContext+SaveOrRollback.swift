@@ -25,7 +25,6 @@ extension ModelContext {
         _ = try? fetch(FetchDescriptor<Transaction>())
         _ = try? fetch(FetchDescriptor<Category>())
         _ = try? fetch(FetchDescriptor<Budget>())
-        _ = try? fetch(FetchDescriptor<ImportRecord>())
         // Best effort: the caller is already reporting the failed save.
         try? clearDanglingTransferLinks()
     }

@@ -26,7 +26,6 @@ struct SaveRollbackTests {
             ctx.insert(Transaction(date: .now, amount: 5, payee: "Coffee", type: .debit, account: account, category: food))
             ctx.insert(Transaction(date: .now, amount: 50, payee: "Move", type: .transfer, account: account, toAccount: savings))
             ctx.insert(Budget(monthlyLimit: 100, month: .now, category: food))
-            ctx.insert(ImportRecord(filename: "bank.csv", importedAt: .now, transactionCount: 1))
             try ctx.save()
             if danglingTransfer { ctx.delete(savings); try ctx.save() }
         }
@@ -90,20 +89,6 @@ struct SaveRollbackTests {
         #expect(throws: (any Error).self) { try repo.delete(try #require(try repo.fetchAll(for: .now).first)) }
         #expect(!ctx.hasChanges)
         #expect(try repo.fetchAll(for: .now).map(\.monthlyLimit) == [100])
-    }
-
-    @Test func importRecordSaveAndDelete() throws {
-        let ctx = try readOnlyContext()
-        let repo = SwiftDataImportRecordRepository(context: ctx)
-
-        #expect(throws: (any Error).self) {
-            try repo.save(ImportRecord(filename: "new.csv", importedAt: .now, transactionCount: 2))
-        }
-        #expect(!ctx.hasChanges)
-        #expect(try repo.fetchAll().map(\.filename) == ["bank.csv"])
-        #expect(throws: (any Error).self) { try repo.delete(try #require(try repo.fetchAll().first)) }
-        #expect(!ctx.hasChanges)
-        #expect(try repo.fetchAll().map(\.filename) == ["bank.csv"])
     }
 
     @Test func aFailedAddThenAFailedDeleteLeaveBoth() throws {

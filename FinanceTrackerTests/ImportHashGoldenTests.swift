@@ -100,7 +100,6 @@ struct ImportHashGoldenTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: TransactionImportActor(modelContainer: container),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -118,7 +117,7 @@ struct ImportHashGoldenTests {
         vm.loadCSV(csv)
         try await vm.applyMapping(mapping)
         #expect(vm.pendingTransactions.count == 3)
-        vm.startImport(filename: "first.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
         #expect(vm.importFailure == nil)
@@ -138,7 +137,7 @@ struct ImportHashGoldenTests {
         try await vm.applyMapping(mapping)
         #expect(vm.pendingTransactions.isEmpty)
         #expect(vm.skippedCount == 3)
-        vm.startImport(filename: "second.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
         #expect(vm.importFailure == nil)
@@ -146,6 +145,5 @@ struct ImportHashGoldenTests {
         let secondPass = try ctx.fetch(FetchDescriptor<Transaction>())
         let secondSnapshot = secondPass.map { "\($0.payee)|\($0.importHash ?? "nil")" }.sorted()
         #expect(secondSnapshot == firstSnapshot)
-        #expect(try SwiftDataImportRecordRepository(context: ctx).fetchAll().count == 1)
     }
 }

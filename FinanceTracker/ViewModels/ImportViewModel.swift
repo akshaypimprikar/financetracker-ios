@@ -7,13 +7,8 @@ enum ImportStep: Equatable {
 
 enum ImportFailure: Equatable {
     /// Some chunks failed. `persistedCount` transactions from the chunks that
-    /// completed before the failure are already durably saved; a best-effort
-    /// `ImportRecord` was written for that partial count so there's an audit
-    /// trail even for an incomplete import.
+    /// completed before the failure are already durably saved.
     case partiallyFailed(persistedCount: Int)
-    /// Every transaction was successfully persisted, but the bookkeeping `ImportRecord`
-    /// itself failed to save. No transaction data was lost.
-    case recordSaveFailed(persistedCount: Int)
     /// `applyMapping()` failed before any transaction was parsed or persisted — most
     /// commonly `existingHashes()` failing to fetch. No data was written either way.
     case mappingFailed
@@ -59,7 +54,6 @@ final class ImportViewModel {
     var onImportCompleted: (() -> Void)?
 
     private let accountRepo: any AccountRepositoryProtocol
-    private let importRecordRepo: any ImportRecordRepositoryProtocol
     private let importService: CSVImportService
     private let importWriter: any TransactionImportWriting
     private let categoryRepo: any CategoryRepositoryProtocol
@@ -71,9 +65,6 @@ final class ImportViewModel {
     /// one before mutating any state the user could currently be looking at — so a
     /// stale, still-unwinding task from a prior session can't clobber a session the
     /// user has since started fresh (e.g. cancel, then immediately load a new CSV).
-    /// Writing the best-effort audit ImportRecord is NOT gated by this — persisting
-    /// an accurate record of what actually landed in the store matters regardless of
-    /// which session is currently on screen.
     private var importGeneration = 0
     /// Bumped by every `loadCSV()`, `applyMapping()` and `reset()`, so a background parse whose
     /// file, mapping or session has since changed (cancel, a new file, a second tap) writes nothing
@@ -85,7 +76,6 @@ final class ImportViewModel {
 
     init(
         accountRepo: any AccountRepositoryProtocol,
-        importRecordRepo: any ImportRecordRepositoryProtocol,
         importWriter: any TransactionImportWriting,
         categoryRepo: any CategoryRepositoryProtocol,
         categorySuggester: any CategorySuggesting = FoundationModelsCategorySuggester(),
@@ -93,7 +83,6 @@ final class ImportViewModel {
         chunkSize: Int = 300
     ) {
         self.accountRepo = accountRepo
-        self.importRecordRepo = importRecordRepo
         self.importWriter = importWriter
         self.categoryRepo = categoryRepo
         self.categorySuggester = categorySuggester
@@ -253,7 +242,7 @@ final class ImportViewModel {
         }
     }
 
-    func startImport(filename: String = "import.csv") {
+    func startImport() {
         guard !isImporting, let account = selectedAccount, !pendingTransactions.isEmpty else { return }
         let accountID = account.id
         let items = pendingTransactions
@@ -315,13 +304,7 @@ final class ImportViewModel {
                 }
             } catch {
                 // Some chunks may already be persisted (cancellation or a mid-run
-                // failure both land here). Write a best-effort ImportRecord for
-                // what actually landed so a partial import still has an audit
-                // trail — unconditionally, since this is a data-safety concern
-                // independent of which session is currently displayed.
-                if completed > 0 {
-                    try? importRecordRepo.save(ImportRecord(filename: filename, transactionCount: completed))
-                }
+                // failure both land here); the alert reports how many.
                 guard generation == importGeneration else { return }
                 clearCurrentAttempt()
                 // A user-initiated cancel (toolbar Cancel bumps the generation and
@@ -330,20 +313,6 @@ final class ImportViewModel {
                 if !(error is CancellationError) {
                     importFailure = .partiallyFailed(persistedCount: completed)
                 }
-                return
-            }
-
-            do {
-                let record = ImportRecord(filename: filename, transactionCount: items.count)
-                try importRecordRepo.save(record)
-            } catch {
-                // Every transaction is already durably persisted — only the
-                // bookkeeping record failed. Don't fold this into the chunk-failure
-                // path above: the data isn't missing, and a fresh applyMapping()
-                // dedup pass would otherwise silently swallow it with no signal
-                // that the import actually succeeded.
-                guard generation == importGeneration else { return }
-                importFailure = .recordSaveFailed(persistedCount: items.count)
                 return
             }
 

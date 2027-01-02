@@ -21,7 +21,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -39,7 +38,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -55,7 +53,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -81,7 +78,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(existingHashes: [hash]),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -102,7 +98,6 @@ struct ImportViewModelTests {
         let fake = FakeTransactionImportWriting()
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -127,7 +122,6 @@ struct ImportViewModelTests {
         let fake = FakeTransactionImportWriting()
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -155,7 +149,6 @@ struct ImportViewModelTests {
         fake.setFailNextExistingHashes(TransactionImportError.accountNotFound)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -184,7 +177,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -204,7 +196,6 @@ struct ImportViewModelTests {
         let ctx = ModelContext(container)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -219,7 +210,6 @@ struct ImportViewModelTests {
         let ctx = ModelContext(container)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -234,7 +224,6 @@ struct ImportViewModelTests {
         let ctx = ModelContext(container)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -254,7 +243,6 @@ struct ImportViewModelTests {
         let fake = FakeTransactionImportWriting()
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             chunkSize: 2
@@ -267,24 +255,20 @@ struct ImportViewModelTests {
         let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true)
         try await vm.applyMapping(mapping)
 
-        vm.startImport(filename: "test.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
 
         // progress is 0 here, not 1.0 — reset() (called on successful completion, see
         // below) zeroes it as part of returning the ViewModel to its ready state, and
         // that happens before the import task's `defer { importTask = nil }`, which
-        // waitForImport() waits out. Chunk/record assertions below are the meaningful
-        // completion checks.
+        // waitForImport() waits out. The chunk assertion below is the meaningful
+        // completion check.
         let savedChunkCount = fake.savedChunkCount
         #expect(savedChunkCount == 3)   // 5 items, chunkSize 2 → chunks of 2, 2, 1
         #expect(vm.step == .filePicker)
         #expect(vm.progress == 0)
         #expect(vm.importFailure == nil)
-
-        let records = try SwiftDataImportRecordRepository(context: ctx).fetchAll()
-        #expect(records.count == 1)
-        #expect(records[0].transactionCount == 5)
     }
 
     @Test func startImportIgnoresSecondCallWhileFirstIsInFlight() async throws {
@@ -298,7 +282,6 @@ struct ImportViewModelTests {
         fake.setDelayPerChunk(.milliseconds(200))
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             chunkSize: 1
@@ -311,14 +294,12 @@ struct ImportViewModelTests {
         let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true)
         try await vm.applyMapping(mapping)
 
-        vm.startImport(filename: "first.csv")
-        vm.startImport(filename: "second.csv")   // re-entrant call while isImporting — must be a no-op
+        vm.startImport()
+        vm.startImport()   // re-entrant call while isImporting — must be a no-op
         await vm.waitForImport()
         #expect(!vm.isImporting)
 
-        let records = try SwiftDataImportRecordRepository(context: ctx).fetchAll()
-        #expect(records.count == 1)
-        #expect(records[0].filename == "first.csv")
+        #expect(fake.savedChunkCount == 3)   // 3 rows, chunkSize 1: the second call saved nothing
     }
 
     @Test func cancelImportClearsPendingTransactionsToPreventStaleRetry() async throws {
@@ -332,7 +313,6 @@ struct ImportViewModelTests {
         fake.setDelayPerChunk(.milliseconds(200))
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             chunkSize: 1
@@ -345,7 +325,7 @@ struct ImportViewModelTests {
         let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true)
         try await vm.applyMapping(mapping)
 
-        vm.startImport(filename: "test.csv")
+        vm.startImport()
         try await fake.waitUntilChunksStarted(1)   // deterministic: at least one chunk write is in flight
         vm.cancelImport()
         await vm.waitForImport()
@@ -375,7 +355,6 @@ struct ImportViewModelTests {
         fake.setDelayPerChunk(.milliseconds(300))
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             chunkSize: 1
@@ -388,7 +367,7 @@ struct ImportViewModelTests {
         // Cancel button does (cancelImport() + reset()).
         vm.loadCSV("date,amount,payee\n2026-05-01,10.00,SessionA")
         try await vm.applyMapping(mapping)
-        vm.startImport(filename: "sessionA.csv")
+        vm.startImport()
         vm.cancelImport()
         vm.reset()
 
@@ -412,7 +391,7 @@ struct ImportViewModelTests {
         #expect(vm.importFailure == nil)
     }
 
-    @Test func startImportDoesNotWriteImportRecordWhenNoChunkSucceeds() async throws {
+    @Test func startImportReportsNothingPersistedWhenNoChunkSucceeds() async throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)
         let account = Account(name: "Checking", type: .checking)
@@ -423,7 +402,6 @@ struct ImportViewModelTests {
         fake.setFailNextSave(with: TransactionImportError.accountNotFound)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -435,21 +413,18 @@ struct ImportViewModelTests {
         let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true)
         try await vm.applyMapping(mapping)
 
-        vm.startImport(filename: "test.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
 
-        // No chunk succeeded (single chunk, single row, fails immediately) — no
-        // best-effort ImportRecord is written since there's nothing to record.
+        // No chunk succeeded (single chunk, single row, fails immediately).
         // pendingTransactions is cleared (stale-retry protection), and the failure
         // is captured on importFailure with an accurate zero persisted count.
-        let records = try SwiftDataImportRecordRepository(context: ctx).fetchAll()
-        #expect(records.isEmpty)
         #expect(vm.pendingTransactions.isEmpty)
         #expect(vm.importFailure == .partiallyFailed(persistedCount: 0))
     }
 
-    @Test func startImportWritesPartialAuditRecordWhenSomeChunksSucceedBeforeFailure() async throws {
+    @Test func startImportReportsPartialCountWhenSomeChunksSucceedBeforeFailure() async throws {
         let container = try makeContainer()
         let ctx = ModelContext(container)
         let account = Account(name: "Checking", type: .checking)
@@ -463,7 +438,6 @@ struct ImportViewModelTests {
         fake.setFailAfter(successfulSaves: 1)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             chunkSize: 1
@@ -476,56 +450,14 @@ struct ImportViewModelTests {
         let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true)
         try await vm.applyMapping(mapping)
 
-        vm.startImport(filename: "test.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
 
-        // Regression guard for the "silent partial persist, zero audit trail" bug:
-        // one chunk's worth of transactions is durably in the store with no record
-        // of it, unless a best-effort ImportRecord is written for what landed.
-        let records = try SwiftDataImportRecordRepository(context: ctx).fetchAll()
-        #expect(records.count == 1)
-        #expect(records[0].transactionCount == 1)
+        // One chunk's worth of transactions is durably in the store; the alert says so.
+        #expect(fake.savedChunkCount == 1)
         #expect(vm.pendingTransactions.isEmpty)
         #expect(vm.importFailure == .partiallyFailed(persistedCount: 1))
-    }
-
-    @Test func startImportReportsRecordSaveFailureSeparatelyFromChunkFailure() async throws {
-        let container = try makeContainer()
-        let ctx = ModelContext(container)
-        let account = Account(name: "Checking", type: .checking)
-        ctx.insert(account)
-        try ctx.save()
-
-        // Real actor (not the fake) so transactions genuinely land in the store —
-        // this test's whole point is proving the data survives even though the
-        // bookkeeping write fails.
-        let importActor = TransactionImportActor(modelContainer: container)
-        let vm = ImportViewModel(
-            accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: FailingImportRecordRepo(),
-            importWriter: importActor,
-            categoryRepo: SwiftDataCategoryRepository(context: ctx)
-        )
-        try vm.load()
-        vm.selectedAccount = account
-
-        let csv = "date,amount,payee\n2026-05-01,25.50,Coffee Shop\n2026-05-02,1200.00,Rent"
-        vm.loadCSV(csv)
-        let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true)
-        try await vm.applyMapping(mapping)
-
-        vm.startImport(filename: "test.csv")
-        await vm.waitForImport()
-        #expect(!vm.isImporting)
-
-        // Regression guard for the "successful import misreported as total failure"
-        // bug: both transactions are genuinely persisted (verified via a fresh fetch,
-        // independent of the ViewModel's own state) even though the ImportRecord
-        // save failed, and the failure is distinguishable from a chunk failure.
-        let persisted = try SwiftDataTransactionRepository(context: ctx).fetchAll()
-        #expect(persisted.count == 2)
-        #expect(vm.importFailure == .recordSaveFailed(persistedCount: 2))
     }
 
     @Test func resetClearsImportFailure() async throws {
@@ -539,7 +471,6 @@ struct ImportViewModelTests {
         fake.setFailNextSave(with: TransactionImportError.accountNotFound)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: fake,
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -548,7 +479,7 @@ struct ImportViewModelTests {
         vm.loadCSV("date,amount,payee\n2026-05-01,25.50,Coffee Shop")
         let mapping = ColumnMapping(dateIndex: 0, amountIndex: 1, payeeIndex: 2, hasHeader: true)
         try await vm.applyMapping(mapping)
-        vm.startImport(filename: "test.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
         #expect(vm.importFailure != nil)
@@ -579,7 +510,6 @@ struct ImportViewModelTests {
         ])
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: fake
@@ -616,7 +546,6 @@ struct ImportViewModelTests {
         let fake = FakeCategorySuggesting()
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: fake
@@ -641,7 +570,6 @@ struct ImportViewModelTests {
         let fake = FakeCategorySuggesting(isAvailable: false)
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: fake
@@ -666,7 +594,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -698,7 +625,6 @@ struct ImportViewModelTests {
         ])
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: fake
@@ -727,7 +653,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -757,7 +682,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -789,7 +713,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -814,7 +737,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -848,7 +770,6 @@ struct ImportViewModelTests {
         ])
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: fake
@@ -877,7 +798,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -906,7 +826,6 @@ struct ImportViewModelTests {
 
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx)
         )
@@ -917,7 +836,7 @@ struct ImportViewModelTests {
         try await vm.applyMapping(mapping)
         vm.createAndAssignCategory(named: "Shopping", forPayee: "Amazon")
 
-        vm.startImport(filename: "test.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
 
@@ -939,7 +858,6 @@ struct ImportViewModelTests {
         )
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: failingCategoryRepo
         )
@@ -951,7 +869,7 @@ struct ImportViewModelTests {
         vm.createAndAssignCategory(named: "Shopping", forPayee: "Amazon")
         vm.createAndAssignCategory(named: "Electronics", forPayee: "Target")
 
-        vm.startImport(filename: "test.csv")
+        vm.startImport()
         await vm.waitForImport()
         #expect(!vm.isImporting)
 
@@ -976,7 +894,6 @@ struct ImportViewModelTests {
         fake.setDelay(.milliseconds(200))
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: fake
@@ -1006,7 +923,6 @@ struct ImportViewModelTests {
         let ctx = ModelContext(try makeContainer())
         let vm = ImportViewModel(
             accountRepo: SwiftDataAccountRepository(context: ctx),
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: suggester
@@ -1079,7 +995,6 @@ struct ImportViewModelTests {
         try repo.save(deleted)
         let vm = ImportViewModel(
             accountRepo: repo,
-            importRecordRepo: SwiftDataImportRecordRepository(context: ctx),
             importWriter: FakeTransactionImportWriting(),
             categoryRepo: SwiftDataCategoryRepository(context: ctx),
             categorySuggester: FakeCategorySuggesting()
