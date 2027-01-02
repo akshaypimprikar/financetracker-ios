@@ -83,6 +83,21 @@ struct SavedChangeRefreshTests {
         #expect(try SwiftDataAccountRepository(context: ctx).fetchAll().map(\.name) == ["Checking"])
     }
 
+    /// A sheet opened over another sheet takes the message for its presenter to show: the tab-root
+    /// alert would close both sheets (iOS 26.4) and the message would never show.
+    @Test func aSheetCanTakeTheMessageBeforeTheRootAlertShowsIt() throws {
+        let ctx = ModelContext(try makeContainer())
+        let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
+        let store = makeFinanceStore(ctx, accounts: accounts)
+        #expect(store.takeErrorMessage() == nil)
+        accounts.failFetch = true
+
+        try store.addCategory(name: "Food", icon: "fork.knife", colorHex: "#888888", type: .expense)
+
+        #expect(store.takeErrorMessage() == refreshFailed)
+        #expect(store.errorMessage == nil)
+    }
+
     @Test func everyWriteTellsTheImportScreenEvenWhenTheRefreshFails() throws {
         let ctx = ModelContext(try makeContainer())
         let accounts = SwitchableAccountRepository(SwiftDataAccountRepository(context: ctx))
