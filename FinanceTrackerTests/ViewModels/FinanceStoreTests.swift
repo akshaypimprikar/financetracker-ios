@@ -152,6 +152,26 @@ struct FinanceStoreTests {
         #expect(store.filterAccount === checking)
     }
 
+    /// The Accounts list reads per-row balances; a transfer changes two of them while the account
+    /// list and net worth stay the same, so the balances themselves must be observed.
+    @Test func aTransferTellsTheAccountsListItsBalancesChanged() throws {
+        let ctx = ModelContext(try makeContainer())
+        let checking = Account(name: "Checking", type: .checking)
+        let savings = Account(name: "Savings", type: .savings)
+        ctx.insert(checking); ctx.insert(savings)
+        try ctx.save()
+        let store = makeStore(ctx)
+        try store.load()
+        var changed = false
+        withObservationTracking { _ = store.balance(for: checking) } onChange: { changed = true }
+
+        try store.addTransaction(date: .now, amount: 50, payee: "Move", notes: nil, type: .transfer,
+                                 account: checking, toAccount: savings, category: nil)
+
+        #expect(changed)
+        #expect(store.balance(for: checking) == -50)
+    }
+
     @Test func recentTransactionsAreTheFiveNewest() throws {
         let ctx = ModelContext(try makeContainer())
         let checking = Account(name: "Checking", type: .checking)
