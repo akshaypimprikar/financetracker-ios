@@ -223,13 +223,6 @@ final class FakeCategorySuggesting: CategorySuggesting {
     }
 }
 
-struct FailingImportRecordRepo: ImportRecordRepositoryProtocol {
-    enum RepoError: Error { case saveFailed }
-    func fetchAll() throws -> [ImportRecord] { [] }
-    func save(_ record: ImportRecord) throws { throw RepoError.saveFailed }
-    func delete(_ record: ImportRecord) throws {}
-}
-
 /// Wraps a real CategoryRepositoryProtocol but throws on save() after `failAfter`
 /// successful saves — used to test rollback behavior when a batch of saves fails partway.
 final class FailAfterNSavesCategoryRepo: CategoryRepositoryProtocol {

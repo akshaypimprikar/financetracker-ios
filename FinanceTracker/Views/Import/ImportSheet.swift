@@ -91,8 +91,6 @@ struct ImportSheet: View {
             return count > 0
                 ? "\(pluralized(count)) were imported before an error occurred. The rest were not imported — you can try again."
                 : "The import could not be completed. No transactions were imported."
-        case .recordSaveFailed(let count):
-            return "All \(pluralized(count)) were imported successfully, but the import summary couldn't be saved."
         case .mappingFailed:
             return "The file couldn't be read with this column mapping. Check that the columns match your CSV and try again."
         case .loadFailed:
