@@ -1213,3 +1213,39 @@
 **Rule violated:** no formal rule, caught in review
 **File:** FinanceTrackerTests/ViewModels/DeleteRequestTests.swift:77
 **Caught by:** this review
+
+## 2027-01-02 — PR#243 — Double reload after every write
+**What was wrong:** Every add or delete reloaded the store twice: the `isWriting` guard never fired, because ContentView's `didSave` loop resumed after `write()` returned. Fixed by skipping the main context's own saves in `reloadOnSaves(_:skipping:)`.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:139
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Mixed-month budgets after a failed load
+**What was wrong:** A failed load after a month change kept the new month in the picker with the old month's budgets. `Fetched` now records its month and a failed load restores it.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:122
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Reload alert cancelled a CSV import
+**What was wrong:** A reload failure during a CSV import set the tab-root alert, which on iOS 26.4 dismisses an open ImportSheet and so cancels the import. A reload for the import actor's saves no longer sets `errorMessage`; closing the sheet refreshes and reports it.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/ViewModels/FinanceStore.swift:108
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Nested sheet lost the refresh-failure alert
+**What was wrong:** A failed refresh after adding a category from New Budget closed both sheets and showed nothing. The category sheet now takes the message with `takeErrorMessage()` and New Budget shows it.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Settings/AddCategorySheet.swift:57
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Deleted transaction row redrawn
+**What was wrong:** Account detail could redraw a deleted transaction's row, whose property reads trap. It now redraws on every store reload and skips rows where `isRemovedFromStore` is true, as `TransactionRow` does.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Views/Accounts/AccountDetailView.swift:63
+**Caught by:** code-review
+
+## 2027-01-02 — PR#243 — Stale first fetch after a failed save
+**What was wrong:** After a failed save, the first fetch of each model type following `rollback()` still returned the rolled-back changes (iOS 26.4): a failed Add showed, a failed delete hid the row, and reading a rolled-back transaction trapped. Later fetches brought back the launch repair's cleared links to deleted accounts. `saveOrRollback` now fetches each type once after the rollback and clears those links again.
+**Rule violated:** no formal rule, caught in review
+**File:** FinanceTracker/Repositories/SwiftData/ModelContext+SaveOrRollback.swift:11
+**Caught by:** code-review
