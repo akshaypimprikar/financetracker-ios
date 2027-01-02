@@ -126,6 +126,14 @@ final class FinanceStore {
         }
     }
 
+    /// Hands the pending message to the caller and clears it. A sheet opened over another sheet
+    /// takes it in the same action as its save, so its presenter shows it: the tab-root alert would
+    /// close both sheets on iOS 26.4 and never show.
+    func takeErrorMessage() -> String? {
+        defer { errorMessage = nil }
+        return errorMessage
+    }
+
     /// Reloads after each save in `saves` made by a context other than `own`: the store's own
     /// writes, all made in `own`, reload already.
     func reloadOnSaves(_ saves: some AsyncSequence<Notification, Never>, skipping own: AnyObject) async {

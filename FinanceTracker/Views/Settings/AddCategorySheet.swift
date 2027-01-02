@@ -2,6 +2,9 @@ import SwiftUI
 
 struct AddCategorySheet: View {
     let store: FinanceStore
+    /// Set when this sheet opens over another sheet, which then shows a saved-but-not-refreshed
+    /// message itself instead of the tab-root alert.
+    var onRefreshFailure: ((String) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
@@ -51,6 +54,9 @@ struct AddCategorySheet: View {
                         do {
                             try store.addCategory(name: trimmedName, icon: icon,
                                                colorHex: "#888888", type: type)
+                            if let onRefreshFailure, let message = store.takeErrorMessage() {
+                                onRefreshFailure(message)
+                            }
                             dismiss()
                         } catch {
                             errorMessage = "Couldn't save the category. Try again."

@@ -8,6 +8,7 @@ struct AddBudgetSheet: View {
     @State private var selectedCategoryID: UUID?
     @State private var isPresentingAddCategory = false
     @State private var errorMessage: String?
+    @State private var categoryRefreshFailure: String?
 
     private var canAdd: Bool {
         selectedCategoryID != nil && AmountInput.decimal(from: limitText) != nil
@@ -65,11 +66,11 @@ struct AddBudgetSheet: View {
             selectedCategoryID = store.unbudgetedCategories.first?.id
         }
         .sheet(isPresented: $isPresentingAddCategory, onDismiss: {
-            // The tab root's alert can't show over this sheet: show a failed refresh after the
-            // category was saved here instead, now that the category sheet is gone.
-            if let message = store.errorMessage {
+            // A failed refresh after the category was saved shows here, now that the category
+            // sheet is gone.
+            if let message = categoryRefreshFailure {
                 errorMessage = message
-                store.errorMessage = nil
+                categoryRefreshFailure = nil
             }
             do {
                 try store.load()
@@ -78,7 +79,7 @@ struct AddBudgetSheet: View {
             }
             selectedCategoryID = store.unbudgetedCategories.first?.id
         }) {
-            AddCategorySheet(store: store)
+            AddCategorySheet(store: store, onRefreshFailure: { categoryRefreshFailure = $0 })
         }
     }
 
