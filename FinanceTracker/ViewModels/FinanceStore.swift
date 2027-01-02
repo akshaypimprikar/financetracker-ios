@@ -50,7 +50,7 @@ final class FinanceStore {
     var currency: String { accounts.first?.currency ?? "USD" }
     var budgetCurrency: String { Locale.current.currency?.identifier ?? "USD" }
 
-    @ObservationIgnored private var balances: [UUID: Decimal] = [:]
+    private var balances: [UUID: Decimal] = [:]
     @ObservationIgnored private var fetched = Fetched()
     @ObservationIgnored private var pendingReload: Task<Void, Never>?
 
@@ -142,7 +142,8 @@ final class FinanceStore {
         }
     }
 
-    /// For saves made in another context. A burst of saves (one per import chunk) reloads once.
+    /// For saves made in another context. Saves that arrive before the reload runs share it; an
+    /// import, whose chunks save with work in between, usually reloads once per chunk.
     /// A failure isn't shown: those saves come from an import, and the tab-root alert would close
     /// ImportSheet, which cancels the import. Closing the sheet refreshes and reports it then.
     func scheduleReload() {
@@ -176,7 +177,7 @@ final class FinanceStore {
         balances = Dictionary(uniqueKeysWithValues: f.accounts.map {
             ($0.id, balanceService.balance(for: $0, transactions: f.transactions))
         })
-        netWorth = balances.values.reduce(0, +)
+        netWorth = balanceService.netWorth(accounts: f.accounts, transactions: f.transactions)
 
         let thisMonth = Self.monthRange(.now)
         let thisMonthDebits = f.transactions.filter { $0.type == .debit && thisMonth.contains($0.date) }

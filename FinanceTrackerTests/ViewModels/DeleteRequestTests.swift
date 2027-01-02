@@ -74,8 +74,6 @@ struct DeleteRequestTests {
                 == "Its budgets will be deleted, and its transactions will become uncategorized. This can't be undone.")
     }
 
-    /// Regression (PR #239): a category delete takes its budgets, which every budget list must drop.
-
     @Test func aFailedDeleteSaysSoAndKeepsTheRow() throws {
         let ctx = ModelContext(try makeContainer())
         ctx.insert(Account(name: "Checking", type: .checking))

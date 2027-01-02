@@ -68,14 +68,15 @@ struct AddBudgetSheet: View {
         .sheet(isPresented: $isPresentingAddCategory, onDismiss: {
             // A failed refresh after the category was saved shows here, now that the category
             // sheet is gone.
-            if let message = categoryRefreshFailure {
-                errorMessage = message
-                categoryRefreshFailure = nil
-            }
+            // It takes precedence over a failed reload below: it says the category was saved, so
+            // the user doesn't add it again.
+            let savedMessage = categoryRefreshFailure
+            categoryRefreshFailure = nil
             do {
                 try store.load()
+                if let savedMessage { errorMessage = savedMessage }
             } catch {
-                errorMessage = "Couldn't load your categories. Try again."
+                errorMessage = savedMessage ?? "Couldn't load your categories. Try again."
             }
             selectedCategoryID = store.unbudgetedCategories.first?.id
         }) {
