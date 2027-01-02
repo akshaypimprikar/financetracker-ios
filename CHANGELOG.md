@@ -12,6 +12,7 @@ All notable changes to FinanceTracker are documented here.
 - **Every delete asks first.** Swipe-deleting an account, transaction, budget or category removed it at once, with no undo. Now an alert names what will be deleted and what goes with it: an account lists how many of its transactions are deleted too (a transfer into it from another account stays), and a category says its budgets are deleted and its transactions become uncategorized. Delete moved off the transaction and budget detail screens; delete from the list with a swipe.
 
 ### Removed
+- **The import summary record.** Each CSV import also saved a record that nothing showed, and a failed save of it raised its own alert after a successful import.
 - **Archive.** An archived account disappeared with no way to bring it back. Delete is the one way to remove an account now. Accounts archived by an earlier version show up again on the Accounts tab and count in net worth.
 
 ### Fixed
