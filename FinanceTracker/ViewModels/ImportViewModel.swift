@@ -304,7 +304,7 @@ final class ImportViewModel {
                 }
             } catch {
                 // Some chunks may already be persisted (cancellation or a mid-run
-                // failure both land here); the alert reports how many.
+                // failure both land here); a failure's alert reports how many.
                 guard generation == importGeneration else { return }
                 clearCurrentAttempt()
                 // A user-initiated cancel (toolbar Cancel bumps the generation and

@@ -223,7 +223,6 @@ final class FakeCategorySuggesting: CategorySuggesting {
     }
 }
 
-
 /// Wraps a real CategoryRepositoryProtocol but throws on save() after `failAfter`
 /// successful saves — used to test rollback behavior when a batch of saves fails partway.
 final class FailAfterNSavesCategoryRepo: CategoryRepositoryProtocol {

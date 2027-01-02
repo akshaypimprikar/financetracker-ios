@@ -92,8 +92,7 @@ struct FinanceTrackerTabView: View {
         .task {
             // Saves on other contexts (the CSV import actor saves once per chunk) reach the
             // store only through this notification. Main-context saves are skipped: the store's own
-            // writes reload already, and the import screen's (new categories)
-            // reload when ImportSheet closes.
+            // writes reload already, and the import screen's (new categories) reload when ImportSheet closes.
             await store.reloadOnSaves(NotificationCenter.default.notifications(named: ModelContext.didSave),
                                       skipping: modelContext)
         }

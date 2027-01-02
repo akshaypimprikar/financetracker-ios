@@ -16,7 +16,8 @@ extension ModelContext {
     /// After a failed save, the first fetch of each model type following `rollback()` still returns
     /// the rolled-back inserts and deletes; the fetches after it match the store (iOS 26.4, see
     /// `SaveRollbackTests`). Reading a rolled-back transaction from that first fetch traps, so each
-    /// type is fetched once here and the caller's next reload reads what the store holds.
+    /// type the app writes is fetched once here and the caller's next reload reads what the store
+    /// holds. `ImportRecord` is not: nothing inserts or deletes one now.
     ///
     /// The rollback also undoes a launch repair whose own save failed, which brings back links to
     /// deleted accounts. They are cleared again and saved with the next successful save.

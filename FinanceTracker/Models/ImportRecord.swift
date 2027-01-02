@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 
+/// No longer written or read. Stores from earlier builds hold some, so the model stays in SchemaV1.
 @Model
 final class ImportRecord {
     var id: UUID
